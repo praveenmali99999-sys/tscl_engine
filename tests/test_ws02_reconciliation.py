@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from tscl_engine import __version__
-from tscl_engine.api import app
+from tscl_engine.api import create_app
 from tscl_engine.commercial import (
     ComputeRentalInput,
     FinancialFeasibilityInput,
@@ -63,7 +63,9 @@ from tests.fixtures.e0_reference_fixtures import (
     e0_voice_ai_pilot_input,
 )
 
-client = TestClient(app)
+TEST_FOUNDER_TOKEN = "tscl-test-ws02-ws04-founder-token-only"
+FOUNDER_HEADERS = {"Authorization": f"Bearer {TEST_FOUNDER_TOKEN}"}
+client = TestClient(create_app(founder_token=TEST_FOUNDER_TOKEN))
 
 
 # ---------------------------------------------------------------------------
@@ -765,26 +767,29 @@ def test_api_v1_reconciled_contracts_and_l2_isolation() -> None:
     assert body_cmp["allocated_servers"] == 2
     assert body_cmp["total_allocated_gpus"] == 7
 
-    # Rental with availability & occupancy
+    # Rental with availability & occupancy (L4 route requires Founder auth)
+    rental_payload = {
+        "provider_label": "API-Cloud",
+        "allocated_gpus": 4,
+        "hourly_rate_per_gpu": "100",
+        "source_currency": "INR",
+        "target_currency": "INR",
+        "billed_hours_per_month": "730",
+        "availability_fraction": "0.95",
+        "occupancy_fraction": "0.50",
+    }
+    assert client.post("/api/v1/commercial/rental", json=rental_payload).status_code == 401
     r_rent = client.post(
         "/api/v1/commercial/rental",
-        json={
-            "provider_label": "API-Cloud",
-            "allocated_gpus": 4,
-            "hourly_rate_per_gpu": "100",
-            "source_currency": "INR",
-            "target_currency": "INR",
-            "billed_hours_per_month": "730",
-            "availability_fraction": "0.95",
-            "occupancy_fraction": "0.50",
-        },
+        json=rental_payload,
+        headers=FOUNDER_HEADERS,
     )
     assert r_rent.status_code == 200
     body_rent = r_rent.json()
     assert Decimal(body_rent["effective_occupied_gpu_hours"]) == Decimal("1387.00")
     assert Decimal(body_rent["cost_per_occupied_gpu_hour"]) == Decimal("210.5263")
 
-    # Financials with COGS split and AR/AP lag
+    # Financials with COGS split and AR/AP lag (L4 route requires Founder auth)
     r_fin = client.post(
         "/api/v1/commercial/financials",
         json={
@@ -799,6 +804,7 @@ def test_api_v1_reconciled_contracts_and_l2_isolation() -> None:
             "project_horizon_months": 12,
             "discount_rate_annual": "0.12",
         },
+        headers=FOUNDER_HEADERS,
     )
     assert r_fin.status_code == 200
     body_fin = r_fin.json()
@@ -806,7 +812,7 @@ def test_api_v1_reconciled_contracts_and_l2_isolation() -> None:
     assert Decimal(body_fin["operating_margin_fraction"]) == Decimal("0.300000")
     assert Decimal(body_fin["monthly_working_capital_requirement"]) == Decimal("800000.00")
 
-    # Financials rejects direct COGS > OPEX with 422
+    # Financials rejects direct COGS > OPEX with 422 (when authenticated as Founder)
     r_bad_fin = client.post(
         "/api/v1/commercial/financials",
         json={
@@ -819,6 +825,7 @@ def test_api_v1_reconciled_contracts_and_l2_isolation() -> None:
             "project_horizon_months": 12,
             "discount_rate_annual": "0.12",
         },
+        headers=FOUNDER_HEADERS,
     )
     assert r_bad_fin.status_code == 422
 

@@ -2,14 +2,14 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TharScale Calculation Engine API (tscl_engine)",
-    "description": "Variable-driven, independently testable engineering and commercial calculation API for Thar Sovereign Compute Labs Pvt. Ltd. (TSCL). Enforces E0-E5 evidence tracking, 4-gate governance statuses, and strict L2 vs L4 disclosure separation.",
+    "description": "Variable-driven, independently testable engineering and commercial calculation API for Thar Sovereign Compute Labs Pvt. Ltd. (TSCL). Enforces E0-E5 evidence tracking, 4-gate governance statuses, server-side fail-closed L4 RBAC, and strict L2 vs L4 disclosure separation.",
     "version": "0.2.0"
   },
   "paths": {
     "/health": {
       "get": {
         "tags": [
-          "System"
+          "System (L1)"
         ],
         "summary": "Health",
         "operationId": "health_health_get",
@@ -27,10 +27,39 @@
         }
       }
     },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "Auth (L1)"
+        ],
+        "summary": "Api Auth Session",
+        "operationId": "api_auth_session_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/compute/size": {
       "post": {
         "tags": [
-          "Compute"
+          "Compute (L3)"
         ],
         "summary": "Api Compute Size",
         "operationId": "api_compute_size_api_v1_compute_size_post",
@@ -71,7 +100,7 @@
     "/api/v1/compute/rank": {
       "post": {
         "tags": [
-          "Compute"
+          "Compute (L3)"
         ],
         "summary": "Api Compute Rank",
         "operationId": "api_compute_rank_api_v1_compute_rank_post",
@@ -116,7 +145,7 @@
     "/api/v1/power/calculate": {
       "post": {
         "tags": [
-          "Power"
+          "Power (L3)"
         ],
         "summary": "Api Power Calculate",
         "operationId": "api_power_calculate_api_v1_power_calculate_post",
@@ -137,88 +166,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PowerCalculationResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commercial/rental": {
-      "post": {
-        "tags": [
-          "Commercial (L4)"
-        ],
-        "summary": "Api Commercial Rental",
-        "operationId": "api_commercial_rental_api_v1_commercial_rental_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ComputeRentalInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeRentalResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commercial/price": {
-      "post": {
-        "tags": [
-          "Commercial (L4)"
-        ],
-        "summary": "Api Commercial Price",
-        "operationId": "api_commercial_price_api_v1_commercial_price_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PricingInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PricingResult"
                 }
               }
             }
@@ -277,6 +224,145 @@
         }
       }
     },
+    "/api/v1/workflows/voice-ai-pilot/offer-l2": {
+      "post": {
+        "tags": [
+          "Customer Offer (L2)"
+        ],
+        "summary": "Api Voice Ai Pilot L2",
+        "operationId": "api_voice_ai_pilot_l2_api_v1_workflows_voice_ai_pilot_offer_l2_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceAIPilotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceAICustomerOfferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/rental": {
+      "post": {
+        "tags": [
+          "Commercial (L4)"
+        ],
+        "summary": "Api Commercial Rental",
+        "operationId": "api_commercial_rental_api_v1_commercial_rental_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeRentalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeRentalResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/commercial/price": {
+      "post": {
+        "tags": [
+          "Commercial (L4)"
+        ],
+        "summary": "Api Commercial Price",
+        "operationId": "api_commercial_price_api_v1_commercial_price_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/commercial/financials": {
       "post": {
         "tags": [
@@ -315,7 +401,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/v1/commercial/scenarios/compare": {
@@ -360,7 +454,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/v1/commercial/scenarios/sensitivity": {
@@ -401,7 +503,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/v1/workflows/voice-ai-pilot": {
@@ -442,48 +552,15 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/v1/workflows/voice-ai-pilot/offer-l2": {
-      "post": {
-        "tags": [
-          "Customer Offer (L2)"
-        ],
-        "summary": "Api Voice Ai Pilot L2",
-        "operationId": "api_voice_ai_pilot_l2_api_v1_workflows_voice_ai_pilot_offer_l2_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoiceAIPilotInput"
-              }
-            }
-          },
-          "required": true
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VoiceAICustomerOfferResponse"
-                }
-              }
-            }
+        "security": [
+          {
+            "BearerAuth": []
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+          {
+            "ApiKeyAuth": []
           }
-        }
+        ]
       }
     }
   },
@@ -544,6 +621,39 @@
         ],
         "title": "AuditRecord",
         "description": "Immutable provenance record attached to every engine calculation output."
+      },
+      "AuthSessionResponse": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "max_disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "actor_id": {
+            "type": "string",
+            "title": "Actor Id"
+          },
+          "l4_access_granted": {
+            "type": "boolean",
+            "title": "L4 Access Granted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "max_disclosure_tier",
+          "authenticated",
+          "actor_id",
+          "l4_access_granted"
+        ],
+        "title": "AuthSessionResponse",
+        "description": "Publicly inspectable server-verified session posture (zero secrets)."
       },
       "ComputeRankRequest": {
         "properties": {
@@ -1904,6 +2014,11 @@
           "api_version": {
             "type": "string",
             "title": "Api Version"
+          },
+          "l4_auth_enforced": {
+            "type": "boolean",
+            "title": "L4 Auth Enforced",
+            "default": true
           }
         },
         "additionalProperties": false,
@@ -2441,6 +2556,17 @@
         ],
         "title": "RedundancyMode",
         "description": "Explicit failure-domain redundancy mode for GPU/server capacity sizing."
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "ANONYMOUS",
+          "CUSTOMER_L2",
+          "ENGINEER_L3",
+          "FOUNDER_L4"
+        ],
+        "title": "Role",
+        "description": "Least-privilege RBAC roles aligned with TSCL disclosure tiers."
       },
       "ScenarioComparisonResult": {
         "properties": {
@@ -3401,6 +3527,19 @@
         ],
         "title": "WorkloadRequirement",
         "description": "Variable-driven workload demand and per-GPU throughput specification."
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "description": "Bearer API token issued for an authorized TSCL role.",
+        "scheme": "bearer"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "description": "API key header carrying an authorized TSCL role token.",
+        "in": "header",
+        "name": "X-TSCL-API-Key"
       }
     }
   }
