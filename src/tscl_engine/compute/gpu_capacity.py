@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 
 from tscl_engine.core import (
@@ -10,6 +9,7 @@ from tscl_engine.core import (
     DisclosureTier,
     GPUSpec,
     MINUTES_PER_HOUR,
+    RedundancyMode,
     WATTS_PER_KW,
     WorkloadRequirement,
     build_audit_record,
@@ -17,6 +17,13 @@ from tscl_engine.core import (
     quantize_ratio,
     to_decimal,
 )
+
+
+def _ceil_div(numerator: int, denominator: int) -> int:
+    """Exact integer ceiling division without binary float conversion."""
+    if numerator <= 0:
+        return 0
+    return (numerator + denominator - 1) // denominator
 
 
 def demand_to_peak_concurrency(
@@ -63,7 +70,7 @@ def size_gpu_capacity(
     1. Precision support check.
     2. Hardware MIG validation (rejects MIG profiles on non-MIG GPUs).
     3. VRAM capacity screening (static weights + per-stream KV cache + safety headroom).
-    4. Exact integer ceiling allocation for physical GPUs and server chassis.
+    4. Exact integer ceiling allocation for physical GPUs, server chassis, and failure-domain redundancy.
     """
     infeasibility_reasons: list[str] = []
     warnings: list[str] = []
@@ -131,6 +138,8 @@ def size_gpu_capacity(
         allocated_active = 0
         redundancy_gpus = 0
         total_allocated = 0
+        active_servers = 0
+        redundancy_servers = 0
         allocated_servers = 0
         achieved_util = Decimal("0")
         total_vram_required = Decimal("0")
@@ -140,12 +149,18 @@ def size_gpu_capacity(
         raw_by_vram = Decimal("0")
         raw_required = Decimal("0")
         allocated_active = 0
-        redundancy_gpus = workload.redundancy_extra_gpus
-        total_allocated = allocated_active + redundancy_gpus
-        allocated_servers = math.ceil(total_allocated / workload.gpus_per_server) if total_allocated > 0 else 0
+        redundancy_gpus = 0
+        total_allocated = 0
+        active_servers = 0
+        redundancy_servers = 0
+        allocated_servers = 0
         achieved_util = Decimal("0")
         total_vram_required = Decimal("0")
-        total_tdp_kw = quantize_ratio((Decimal(total_allocated) * gpu.tdp_watts) / WATTS_PER_KW)
+        total_tdp_kw = Decimal("0")
+        warnings.append(
+            "Zero demand (peak_concurrent_streams=0): allocated 0 active GPUs, 0 redundancy GPUs, "
+            "0 servers, and 0.000000 kW GPU TDP."
+        )
     else:
         streams_dec = Decimal(workload.peak_concurrent_streams)
         if effective_streams_per_gpu <= 0:
@@ -169,9 +184,33 @@ def size_gpu_capacity(
             )
             raw_by_vram = total_vram_required / usable_vram_per_gpu
 
-        redundancy_gpus = workload.redundancy_extra_gpus
-        total_allocated = allocated_active + redundancy_gpus
-        allocated_servers = math.ceil(total_allocated / workload.gpus_per_server)
+        active_servers = _ceil_div(allocated_active, workload.gpus_per_server)
+
+        if workload.redundancy_mode == RedundancyMode.NONE:
+            redundancy_gpus = 0
+            redundancy_servers = 0
+            total_allocated = allocated_active
+            allocated_servers = active_servers
+            if workload.redundancy_extra_gpus > 0:
+                warnings.append(
+                    "redundancy_mode=NONE overrides redundancy_extra_gpus; allocated 0 redundancy GPUs."
+                )
+        elif workload.redundancy_mode == RedundancyMode.NODE_N_PLUS_1:
+            redundancy_servers = 1 if active_servers > 0 else 0
+            redundancy_gpus = workload.gpus_per_server * redundancy_servers
+            total_allocated = allocated_active + redundancy_gpus
+            allocated_servers = active_servers + redundancy_servers
+            if workload.redundancy_extra_gpus > 0:
+                warnings.append(
+                    "redundancy_mode=NODE_N_PLUS_1 allocates 1 full failover server "
+                    "(gpus_per_server redundancy GPUs) and supersedes redundancy_extra_gpus."
+                )
+        else:  # RedundancyMode.GPU_N_PLUS_K
+            redundancy_gpus = workload.redundancy_extra_gpus
+            total_allocated = allocated_active + redundancy_gpus
+            allocated_servers = _ceil_div(total_allocated, workload.gpus_per_server)
+            redundancy_servers = allocated_servers - active_servers
+
         achieved_util = streams_dec / (Decimal(allocated_active) * workload.streams_per_gpu_at_sla)
         total_tdp_kw = (Decimal(total_allocated) * gpu.tdp_watts) / WATTS_PER_KW
 
@@ -205,9 +244,12 @@ def size_gpu_capacity(
         raw_gpus_by_concurrency=quantize_ratio(raw_by_concurrency),
         raw_gpus_by_vram=quantize_ratio(raw_by_vram),
         raw_gpus_required=quantize_ratio(raw_required),
+        redundancy_mode=workload.redundancy_mode,
         allocated_active_gpus=allocated_active,
         redundancy_gpus=redundancy_gpus,
         total_allocated_gpus=total_allocated,
+        active_servers=active_servers,
+        redundancy_servers=redundancy_servers,
         allocated_servers=allocated_servers,
         achieved_utilization_fraction=quantize_ratio(achieved_util),
         total_gpu_tdp_kw=quantize_ratio(total_tdp_kw),

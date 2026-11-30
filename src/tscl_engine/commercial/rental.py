@@ -20,6 +20,7 @@ from tscl_engine.core import (
     evaluate_governance_gates,
     quantize_money,
     quantize_rate,
+    quantize_ratio,
     to_decimal,
 )
 
@@ -40,6 +41,18 @@ class ComputeRentalInput(StrictModel):
     )
     billed_hours_per_month: Decimal = Field(
         gt=0, le=Decimal("744"), description="Billed GPU hours per month (<= 744)."
+    )
+    availability_fraction: Decimal = Field(
+        gt=0,
+        le=Decimal("1"),
+        default=Decimal("1.0"),
+        description="Hardware/service uptime availability fraction of billed hours (0 < a <= 1.0).",
+    )
+    occupancy_fraction: Decimal = Field(
+        gt=0,
+        le=Decimal("1"),
+        default=Decimal("1.0"),
+        description="Billable/utilized occupancy fraction of available GPU hours (0 < o <= 1.0).",
     )
     committed_discount_fraction: Decimal = Field(
         ge=0,
@@ -64,6 +77,8 @@ class ComputeRentalInput(StrictModel):
         "hourly_rate_per_gpu",
         "fx_rate_to_target",
         "billed_hours_per_month",
+        "availability_fraction",
+        "occupancy_fraction",
         "committed_discount_fraction",
         "egress_and_storage_monthly",
         "platform_fee_monthly",
@@ -98,7 +113,12 @@ class ComputeRentalResult(StrictModel):
     currency: Currency
     allocated_gpus: int
     total_billed_gpu_hours: Decimal
+    availability_fraction: Decimal
+    occupancy_fraction: Decimal
+    effective_available_gpu_hours: Decimal
+    effective_occupied_gpu_hours: Decimal
     effective_hourly_rate_target: Decimal
+    cost_per_occupied_gpu_hour: Decimal
     gpu_rental_monthly_target: Decimal
     egress_and_storage_monthly: Decimal
     platform_fee_monthly: Decimal
@@ -115,16 +135,31 @@ def calculate_compute_rental(
     cost_id: str = "compute_rental",
     disclosure_tier: DisclosureTier = DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
 ) -> ComputeRentalResult:
-    """Calculate monthly GPU rental cost with explicit FX conversion and power-inclusion flag."""
+    """Calculate monthly GPU rental cost with explicit FX, availability/occupancy, and power-inclusion flag."""
     fx = inp.fx_rate_to_target or Decimal("1")
     net_hourly_source = inp.hourly_rate_per_gpu * (Decimal("1") - inp.committed_discount_fraction)
     net_hourly_target = net_hourly_source * fx
 
     total_gpu_hours = Decimal(inp.allocated_gpus) * inp.billed_hours_per_month
+    effective_available_hours = total_gpu_hours * inp.availability_fraction
+    effective_occupied_hours = effective_available_hours * inp.occupancy_fraction
+
     gpu_rental_monthly = quantize_money(total_gpu_hours * net_hourly_target)
     total_monthly = quantize_money(
         gpu_rental_monthly + inp.egress_and_storage_monthly + inp.platform_fee_monthly
     )
+    if effective_occupied_hours > 0:
+        cost_per_occupied_gpu_hour = quantize_rate(total_monthly / effective_occupied_hours)
+    else:
+        cost_per_occupied_gpu_hour = quantize_rate(Decimal("0"))
+
+    warnings: list[str] = []
+    if inp.availability_fraction < Decimal("1") or inp.occupancy_fraction < Decimal("1"):
+        warnings.append(
+            f"Availability ({inp.availability_fraction}) and occupancy ({inp.occupancy_fraction}) "
+            f"reduce effective occupied GPU-hours from {quantize_money(total_gpu_hours)} to "
+            f"{quantize_money(effective_occupied_hours)}."
+        )
 
     category = (
         CostCategory.GPU_RENTAL_ALL_IN
@@ -152,6 +187,7 @@ def calculate_compute_rental(
         evidence_grades=[inp.evidence_grade],
         disclosure_tier=disclosure_tier,
         source_ids=[inp.source_id] if inp.source_id else [],
+        warnings=warnings,
     )
 
     return ComputeRentalResult(
@@ -160,7 +196,12 @@ def calculate_compute_rental(
         currency=inp.target_currency,
         allocated_gpus=inp.allocated_gpus,
         total_billed_gpu_hours=quantize_money(total_gpu_hours),
+        availability_fraction=quantize_ratio(inp.availability_fraction),
+        occupancy_fraction=quantize_ratio(inp.occupancy_fraction),
+        effective_available_gpu_hours=quantize_money(effective_available_hours),
+        effective_occupied_gpu_hours=quantize_money(effective_occupied_hours),
         effective_hourly_rate_target=quantize_rate(net_hourly_target),
+        cost_per_occupied_gpu_hour=cost_per_occupied_gpu_hour,
         gpu_rental_monthly_target=gpu_rental_monthly,
         egress_and_storage_monthly=quantize_money(inp.egress_and_storage_monthly),
         platform_fee_monthly=quantize_money(inp.platform_fee_monthly),

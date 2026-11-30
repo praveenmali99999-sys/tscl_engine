@@ -31,7 +31,7 @@ class PricingInput(StrictModel):
     scenario_name: str = Field(min_length=1)
     currency: Currency
     billing_unit_label: str = Field(min_length=1, description="e.g. 'audio_minute', '1M_tokens', 'gpu_hour'.")
-    billable_units_monthly: Decimal = Field(gt=0, description="Modelled billable volume per month (> 0).")
+    billable_units_monthly: Decimal = Field(ge=0, description="Modelled billable volume per month (>= 0).")
     cost_items: list[CostLineItem] = Field(min_length=1, description="Disaggregated monthly delivery cost items.")
     target_margin_fraction: Decimal = Field(
         ge=0,
@@ -128,12 +128,20 @@ def calculate_unit_economics_and_pricing(inp: PricingInput) -> PricingResult:
     """
     raw_delivery_cost = sum((item.monthly_amount for item in inp.cost_items), Decimal("0"))
     full_delivery_cost = quantize_money(raw_delivery_cost)
-    unit_delivery_cost = quantize_rate(raw_delivery_cost / inp.billable_units_monthly)
+    unit_delivery_cost = (
+        quantize_rate(raw_delivery_cost / inp.billable_units_monthly)
+        if inp.billable_units_monthly > 0
+        else quantize_rate(Decimal("0"))
+    )
 
     denom = Decimal("1") - inp.target_margin_fraction
     raw_selling_price = raw_delivery_cost / denom
     selling_price = quantize_money(raw_selling_price)
-    selling_unit_price = quantize_rate(raw_selling_price / inp.billable_units_monthly)
+    selling_unit_price = (
+        quantize_rate(raw_selling_price / inp.billable_units_monthly)
+        if inp.billable_units_monthly > 0
+        else quantize_rate(Decimal("0"))
+    )
 
     gross_margin_monthly = quantize_money(selling_price - full_delivery_cost)
     achieved_margin_fraction = (
@@ -143,16 +151,25 @@ def calculate_unit_economics_and_pricing(inp: PricingInput) -> PricingResult:
     )
 
     baseline_monthly = quantize_money(inp.customer_baseline.projected_equivalent_monthly)
-    baseline_unit_rate = (
-        quantize_rate(inp.customer_baseline.projected_equivalent_unit_rate)
-        if inp.customer_baseline.projected_equivalent_unit_rate is not None
-        else quantize_rate(baseline_monthly / inp.billable_units_monthly)
-    )
+    if inp.customer_baseline.projected_equivalent_unit_rate is not None:
+        baseline_unit_rate = quantize_rate(inp.customer_baseline.projected_equivalent_unit_rate)
+    elif inp.billable_units_monthly > 0:
+        baseline_unit_rate = quantize_rate(baseline_monthly / inp.billable_units_monthly)
+    else:
+        baseline_unit_rate = quantize_rate(Decimal("0"))
 
     savings_monthly = quantize_money(baseline_monthly - selling_price)
-    savings_fraction = quantize_ratio(savings_monthly / baseline_monthly)
+    savings_fraction = (
+        quantize_ratio(savings_monthly / baseline_monthly)
+        if baseline_monthly > 0
+        else Decimal("0")
+    )
 
     warnings: list[str] = []
+    if inp.billable_units_monthly == 0:
+        warnings.append(
+            "Zero billable demand (billable_units_monthly=0): per-unit delivery cost and selling unit price set to 0.0000."
+        )
     if savings_monthly <= 0:
         warnings.append(
             f"Negative or zero customer savings ({savings_monthly} {inp.currency.value}/mo): "
