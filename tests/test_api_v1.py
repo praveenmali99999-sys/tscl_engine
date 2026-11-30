@@ -3,14 +3,18 @@
 from decimal import Decimal
 from fastapi.testclient import TestClient
 
-from tscl_engine.api import app
+from tscl_engine.api import create_app
 from tests.fixtures.e0_reference_fixtures import (
     e0_gpu_48g_nomig,
     e0_power_input_colocation,
     e0_voice_ai_pilot_input,
 )
 
+TEST_FOUNDER_TOKEN = "test-founder-l4-token-e0-only"
+
+app = create_app(founder_token=TEST_FOUNDER_TOKEN)
 client = TestClient(app)
+FOUNDER_HEADERS = {"Authorization": f"Bearer {TEST_FOUNDER_TOKEN}"}
 
 
 def test_health_endpoint() -> None:
@@ -20,12 +24,17 @@ def test_health_endpoint() -> None:
     assert body["status"] == "ok"
     assert body["engine"] == "tscl_engine"
     assert body["api_version"] == "v1"
+    assert body["l4_auth_enforced"] is True
 
 
 def test_voice_ai_pilot_l4_and_l2_disclosure_separation() -> None:
     payload = e0_voice_ai_pilot_input().model_dump(mode="json")
 
-    resp_l4 = client.post("/api/v1/workflows/voice-ai-pilot", json=payload)
+    resp_l4 = client.post(
+        "/api/v1/workflows/voice-ai-pilot",
+        json=payload,
+        headers=FOUNDER_HEADERS,
+    )
     assert resp_l4.status_code == 200
     body_l4 = resp_l4.json()
     assert body_l4["disclosure_tier"] == "L4_CONFIDENTIAL_FOUNDER"
@@ -51,7 +60,11 @@ def test_api_rejects_duplicate_power_cost_with_422() -> None:
     payload = e0_voice_ai_pilot_input().model_dump(mode="json")
     payload["separate_power_input"] = e0_power_input_colocation().model_dump(mode="json")
     payload["rental_includes_power"] = True
-    resp = client.post("/api/v1/workflows/voice-ai-pilot", json=payload)
+    resp = client.post(
+        "/api/v1/workflows/voice-ai-pilot",
+        json=payload,
+        headers=FOUNDER_HEADERS,
+    )
     assert resp.status_code == 422
     assert "Duplicate power cost prevented" in resp.json()["detail"]
 
@@ -76,6 +89,9 @@ def test_compute_and_power_api_routes() -> None:
     assert r_cmp.status_code == 200
     assert r_cmp.json()["allocated_active_gpus"] == 1
 
-    r_pwr = client.post("/api/v1/power/calculate", json=e0_power_input_colocation().model_dump(mode="json"))
+    r_pwr = client.post(
+        "/api/v1/power/calculate",
+        json=e0_power_input_colocation().model_dump(mode="json"),
+    )
     assert r_pwr.status_code == 200
     assert Decimal(r_pwr.json()["monthly_electricity_cost"]) == Decimal("7354.02")
