@@ -174,28 +174,53 @@ async function main() {
   const apiBase = `http://localhost:${API_PORT}`;
   const webBase = `http://localhost:${WEB_PORT}`;
 
-  // 1. Start Python FastAPI server
-  console.log(`[1/4] Starting live Python FastAPI (${UVICORN_BIN}) on ${apiBase} ...`);
+  const TEST_FOUNDER_TOKEN = "tscl-e2e-test-founder-token-2026";
+  const TEST_ENGINEER_TOKEN = "tscl-e2e-test-engineer-token-2026";
+  const founderOpts = { apiBaseUrl: apiBase, bearerToken: TEST_FOUNDER_TOKEN };
+  const engineerOpts = { apiBaseUrl: apiBase, bearerToken: TEST_ENGINEER_TOKEN };
+  const anonOpts = { apiBaseUrl: apiBase };
+
+  // 1. Start Python FastAPI server with WS-04 server-enforced tokens
+  console.log(`[1/4] Starting live auth-protected Python FastAPI (${UVICORN_BIN}) on ${apiBase} ...`);
   const apiProc = spawn(
     UVICORN_BIN,
     ["tscl_engine.api.app:app", "--host", "127.0.0.1", "--port", String(API_PORT)],
-    { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] }
+    {
+      cwd: repoRoot,
+      env: {
+        ...process.env,
+        TSCL_FOUNDER_API_TOKEN: TEST_FOUNDER_TOKEN,
+        TSCL_ENGINEER_API_TOKEN: TEST_ENGINEER_TOKEN,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    }
   );
   children.push(apiProc);
   await waitForHttp(`${apiBase}/health`, 20000);
-  console.log("      FastAPI /health online.");
+  console.log("      FastAPI /health online (WS-04 RBAC active).");
 
-  // 2. Direct live client contract checks against running FastAPI
-  console.log("[2/4] Executing frontend TypeScript client against live FastAPI v1 endpoints ...");
+  // 2. Direct live client contract & RBAC checks against running FastAPI
+  console.log("[2/4] Executing frontend TypeScript client against live auth-protected FastAPI v1 ...");
   const contracts = await import(pathToFileURL(path.join(libTmpDir, "contracts.js")).href);
   const client = await import(pathToFileURL(path.join(libTmpDir, "engineClient.js")).href);
 
-  const health = await client.checkApiHealth({ apiBaseUrl: apiBase });
+  const health = await client.checkApiHealth(anonOpts);
   assert.equal(health.status, "ok");
   assert.equal(health.api_version, "v1");
   console.log(`      GET /health -> ${health.engine} v${health.engine_version} (${health.api_version})`);
 
-  const l4 = await client.runVoiceAIPilotL4(contracts.INITIAL_E0_FIXTURE, { apiBaseUrl: apiBase });
+  // Verify WS-04 server-enforced denial: anonymous (401) & engineer (403) cannot access L4 routes
+  await assert.rejects(
+    () => client.runVoiceAIPilotL4(contracts.INITIAL_E0_FIXTURE, anonOpts),
+    (err) => err.name === "EngineApiError" && err.status === 401
+  );
+  await assert.rejects(
+    () => client.runVoiceAIPilotL4(contracts.INITIAL_E0_FIXTURE, engineerOpts),
+    (err) => err.name === "EngineApiError" && err.status === 403
+  );
+  console.log("      WS-04 RBAC verified -> anonymous L4 = 401, engineer L4 = 403 (zero silent fallback).");
+
+  const l4 = await client.runVoiceAIPilotL4(contracts.INITIAL_E0_FIXTURE, founderOpts);
   assert.equal(l4.summary.sourceMode, "API_V1_PYTHON_ENGINE");
   assert.equal(l4.summary.feasible, true);
   assert.equal(l4.summary.productionCommitmentAuthorized, false);
@@ -203,13 +228,13 @@ async function main() {
   assert.equal(l4.summary.governance.founder_approval, "PENDING");
   assert.ok(l4.summary.sellingPriceMonthly > 0);
   console.log(
-    `      POST /api/v1/workflows/voice-ai-pilot -> peak=${l4.summary.peakStreams} streams, gpus=${l4.summary.totalAllocatedGpus}, price=${l4.summary.sellingPriceMonthly}, sha256=${l4.summary.audit.input_sha256.slice(0, 12)}`
+    `      POST /api/v1/workflows/voice-ai-pilot (Founder Bearer) -> peak=${l4.summary.peakStreams} streams, gpus=${l4.summary.totalAllocatedGpus}, price=${l4.summary.sellingPriceMonthly}, sha256=${l4.summary.audit.input_sha256.slice(0, 12)}`
   );
 
-  // Separate metered power workflow
+  // Separate metered power workflow (Founder Bearer)
   const l4Metered = await client.runVoiceAIPilotL4(
     { ...contracts.INITIAL_E0_FIXTURE, rentalIncludesPower: false },
-    { apiBaseUrl: apiBase }
+    founderOpts
   );
   assert.ok(l4Metered.summary.powerEconomics !== null);
   assert.ok(Number(l4Metered.summary.powerEconomics.monthly_electricity_cost) > 0);
@@ -217,32 +242,33 @@ async function main() {
     `      POST /api/v1/workflows/voice-ai-pilot (separate power) -> PUE=${l4Metered.summary.powerEconomics.effective_pue}, elec=${l4Metered.summary.powerEconomics.monthly_electricity_cost}`
   );
 
-  // L2 offer endpoint (zero internal cost/margin)
-  const l2 = await client.runVoiceAIPilotL2(contracts.INITIAL_E0_FIXTURE, { apiBaseUrl: apiBase });
+  // L2 offer endpoint (anonymous allowed; zero internal cost/margin)
+  const l2 = await client.runVoiceAIPilotL2(contracts.INITIAL_E0_FIXTURE, anonOpts);
   assert.equal(l2.summary.disclosureTier, "L2_CUSTOMER_AUTHORIZED");
   assert.equal(l2.summary.fullDeliveryCostMonthly, null);
   assert.equal(l2.summary.grossMarginMonthly, null);
   assert.equal("pricing_l4" in l2.raw, false);
   console.log(
-    `      POST /api/v1/workflows/voice-ai-pilot/offer-l2 -> proposed_price=${l2.summary.sellingPriceMonthly} (zero L4 leakage)`
+    `      POST /api/v1/workflows/voice-ai-pilot/offer-l2 (anon) -> proposed_price=${l2.summary.sellingPriceMonthly} (zero L4 leakage)`
   );
 
-  // Power endpoint
-  const powerRes = await client.calculatePowerAndElectricity(contracts.INITIAL_E0_POWER_FORM, {
-    apiBaseUrl: apiBase,
-  });
+  // Power endpoint (non-confidential L3 engineering)
+  const powerRes = await client.calculatePowerAndElectricity(
+    contracts.INITIAL_E0_POWER_FORM,
+    anonOpts
+  );
   assert.ok(Number(powerRes.effective_pue) > 1.32);
   console.log(
     `      POST /api/v1/power/calculate -> IT=${powerRes.total_it_load_kw}kW, PUE=${powerRes.effective_pue}, cost=${powerRes.monthly_electricity_cost}`
   );
 
-  // Scenarios compare & sensitivity endpoints
+  // Scenarios compare & sensitivity endpoints (Founder Bearer)
   const pricingInputs = [];
   for (const preset of contracts.SYNTHETIC_E0_PRESETS) {
-    const res = await client.runVoiceAIPilotL4(preset, { apiBaseUrl: apiBase });
+    const res = await client.runVoiceAIPilotL4(preset, founderOpts);
     pricingInputs.push(contracts.buildPricingInputPayload(preset, res.summary));
   }
-  const cmp = await client.compareCommercialScenarios(pricingInputs, { apiBaseUrl: apiBase });
+  const cmp = await client.compareCommercialScenarios(pricingInputs, founderOpts);
   assert.equal(cmp.scenarios.length, 3);
   console.log(
     `      POST /api/v1/commercial/scenarios/compare -> lowest_cost=${cmp.lowest_unit_cost_scenario}, highest_savings=${cmp.highest_savings_scenario}`
@@ -252,19 +278,19 @@ async function main() {
     pricingInputs[0],
     [0.85, 1.0, 1.15, 1.3],
     [0.15, 0.25, 0.35],
-    { apiBaseUrl: apiBase }
+    founderOpts
   );
   assert.equal(sens.total_cell_count, 12);
   console.log(
     `      POST /api/v1/commercial/scenarios/sensitivity -> ${sens.viable_cell_count}/${sens.total_cell_count} viable cells`
   );
 
-  // Intentional 422 error check (proves zero silent fallback against real FastAPI)
+  // Intentional 422 error check with Founder token (proves zero silent fallback against real FastAPI)
   await assert.rejects(
     () =>
       client.runVoiceAIPilotL4(
         { ...contracts.INITIAL_E0_FIXTURE, monthlyAudioMinutes: -100 },
-        { apiBaseUrl: apiBase }
+        founderOpts
       ),
     (err) => err.name === "EngineApiError" && err.status === 422
   );
@@ -282,7 +308,7 @@ async function main() {
   console.log("      Next.js server online.");
 
   // 4. Headless Chrome E2E verification + Screenshot capture
-  console.log("[4/4] Running Headless Chrome against live UI -> FastAPI -> Python chain ...");
+  console.log("[4/4] Running Headless Chrome against live UI -> Auth FastAPI -> Python chain ...");
   chromeUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ws03-chrome-"));
   const chromeProc = spawn(
     "/usr/bin/google-chrome",
@@ -316,7 +342,7 @@ async function main() {
     mobile: false,
   });
 
-  // Navigate to `/` Decision Lab
+  // Navigate to `/` Decision Lab (unauthenticated initial load must surface HTTP 401 clearly!)
   await cdp.send("Page.navigate", { url: `${webBase}/` });
 
   const healthPill = await waitForSelectorText(
@@ -324,6 +350,27 @@ async function main() {
     '[data-testid="api-health-pill"]',
     /FastAPI v1/i
   );
+  const unauthErrText = await waitForSelectorText(cdp, '[role="alert"]', /401|authentication|unauthorized/i);
+  console.log(`      UI '/' unauthenticated L4 blocked as expected: "${unauthErrText.slice(0, 90)}"`);
+
+  // Enter volatile in-memory Founder Bearer token via API & Auth (WS-04) drawer and recalculate
+  await cdp.evalJs(`document.querySelector('[data-testid="btn-api-auth-drawer"]').click()`);
+  await sleep(250);
+  await cdp.evalJs(`(() => {
+    const input = document.getElementById('tscl-bearer-token');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, ${JSON.stringify(TEST_FOUNDER_TOKEN)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await sleep(200);
+  await cdp.evalJs(`document.querySelector('[data-testid="btn-api-auth-drawer"]').click()`);
+  await sleep(200);
+  await cdp.evalJs(`(() => {
+    const btns = [...document.querySelectorAll('button')];
+    const recalc = btns.find((b) => /Recalculate via FastAPI/i.test(b.textContent || ''));
+    if (recalc) recalc.click();
+  })()`);
+
   const sourceBadge = await waitForSelectorText(
     cdp,
     '[data-testid="source-mode-badge"]',
@@ -352,10 +399,10 @@ async function main() {
   assert.ok(sensTableText.includes("130% of base cost"));
   assert.ok(projBoxText.includes("WS-04"));
   console.log(
-    `      UI '/' verified: [${healthPill}] | [${sourceBadge}] | [${peakStreamsText}] | [${totalGpusText}]`
+    `      UI '/' authenticated verified: [${healthPill}] | [${sourceBadge}] | [${peakStreamsText}] | [${totalGpusText}]`
   );
 
-  // Capture high-res screenshot of the verified Decision Lab UI
+  // Capture high-res screenshot of the verified authenticated Decision Lab UI
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
   const shot = await cdp.send("Page.captureScreenshot", {
     format: "png",
@@ -365,13 +412,12 @@ async function main() {
   fs.writeFileSync(SCREENSHOT_PATH, Buffer.from(shot.data, "base64"));
   console.log(`      Captured E2E screenshot: ${SCREENSHOT_PATH}`);
 
-  // Verify `/power-cooling/` route live FastAPI integration
-  await cdp.send("Page.navigate", { url: `${webBase}/power-cooling/` });
+  // Navigate client-side (preserving volatile in-memory Bearer token!) to `/power-cooling`, `/scenarios`, `/status`
+  await cdp.evalJs(`document.querySelector('a[href^="/power-cooling"]').click()`);
   const effPueText = await waitForSelectorText(cdp, '[data-testid="kpi-effective-pue"]', /1\.424/);
-  console.log(`      UI '/power-cooling/' verified: Effective PUE = ${effPueText}`);
+  console.log(`      UI '/power-cooling' verified: Effective PUE = ${effPueText}`);
 
-  // Verify `/scenarios/` route loads & evaluates 3 synthetic E0 presets via FastAPI
-  await cdp.send("Page.navigate", { url: `${webBase}/scenarios/` });
+  await cdp.evalJs(`document.querySelector('a[href^="/scenarios"]').click()`);
   await waitForSelectorText(cdp, '[data-testid="btn-seed-e0-scenarios"]', /Synthetic E0/i);
   await cdp.evalJs(`document.querySelector('[data-testid="btn-seed-e0-scenarios"]').click()`);
   await sleep(1200);
@@ -382,15 +428,14 @@ async function main() {
     /VERIFIED · API_V1_PYTHON_ENGINE/
   );
   assert.ok(cmpCardText.includes("E0-Synthetic-Committed-20pct"));
-  console.log("      UI '/scenarios/' verified: Live FastAPI /scenarios/compare rendered.");
+  console.log("      UI '/scenarios' verified: Authenticated FastAPI /scenarios/compare rendered.");
 
-  // Verify `/status/` route renders integration matrix cleanly
-  await cdp.send("Page.navigate", { url: `${webBase}/status/` });
+  await cdp.evalJs(`document.querySelector('a[href^="/status"]').click()`);
   const statusHeading = await waitForSelectorText(cdp, "h1", /Integration & Readiness Matrix/);
-  console.log(`      UI '/status/' verified: "${statusHeading}"`);
+  console.log(`      UI '/status' verified: "${statusHeading}"`);
 
   cdp.close();
-  console.log("\nALL WS-03 E2E API -> PYTHON -> UI CHECKS PASSED!\n");
+  console.log("\nALL WS-02 + WS-04 + WS-03 AUTHENTICATED E2E API -> PYTHON -> UI CHECKS PASSED!\n");
 }
 
 try {

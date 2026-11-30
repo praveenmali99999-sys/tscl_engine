@@ -83,6 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`ghost-btn ${configOpen ? "active" : ""}`}
               onClick={() => setConfigOpen((v) => !v)}
               aria-expanded={configOpen}
+              data-testid="btn-api-auth-drawer"
             >
               API &amp; Auth (WS-04)
             </button>
