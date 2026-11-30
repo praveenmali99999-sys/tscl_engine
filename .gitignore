@@ -18,6 +18,9 @@ htmlcov/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+public-web/node_modules/
+public-web/.next/
+public-web/out/
 *.tsbuildinfo
 
 # Secrets & Confidential Commercial Data (MANDATORY TSCL GOVERNANCE)

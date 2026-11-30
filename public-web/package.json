@@ -1,0 +1,25 @@
+{
+  "name": "tharscale-public-web",
+  "version": "0.9.2",
+  "private": true,
+  "description": "TharScale public enterprise website and L1 engineering sandbox for Thar Sovereign Compute Labs Pvt. Ltd. (TSCL), configured for static export on Cloudflare Pages.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:models": "node scripts/test-public-models.mjs",
+    "verify": "node scripts/verify-public-web.mjs"
+  },
+  "dependencies": {
+    "next": "^15.5.29",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.3"
+  }
+}

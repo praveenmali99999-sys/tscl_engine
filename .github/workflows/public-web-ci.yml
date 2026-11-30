@@ -1,0 +1,37 @@
+name: TharScale Public Web CI (Cloudflare Static Export)
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "public-web/**"
+      - ".github/workflows/public-web-ci.yml"
+  push:
+    branches: [feature/cloudflare-public-web, develop]
+    paths:
+      - "public-web/**"
+      - ".github/workflows/public-web-ci.yml"
+
+jobs:
+  build-and-verify-public-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: public-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: public-web/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Run public engineering demo unit tests
+        run: npm run test:models
+      - name: Build static Cloudflare export (out/)
+        run: npm run build
+      - name: Verify routes, links, accessibility, and L1 confidentiality
+        run: npm run verify
