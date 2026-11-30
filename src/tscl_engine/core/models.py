@@ -79,6 +79,14 @@ class GPUSpec(StrictModel):
         return self
 
 
+class RedundancyMode(StrEnum):
+    """Explicit failure-domain redundancy mode for GPU/server capacity sizing."""
+
+    NONE = "NONE"
+    GPU_N_PLUS_K = "GPU_N_PLUS_K"
+    NODE_N_PLUS_1 = "NODE_N_PLUS_1"
+
+
 class WorkloadRequirement(StrictModel):
     """Variable-driven workload demand and per-GPU throughput specification."""
 
@@ -119,10 +127,14 @@ class WorkloadRequirement(StrictModel):
         default=4,
         description="Physical GPUs per server chassis for integer node rounding.",
     )
+    redundancy_mode: RedundancyMode = Field(
+        default=RedundancyMode.GPU_N_PLUS_K,
+        description="Failure-domain redundancy mode: NONE, GPU_N_PLUS_K (default), or NODE_N_PLUS_1.",
+    )
     redundancy_extra_gpus: int = Field(
         ge=0,
         default=0,
-        description="Explicit N+k failover redundancy GPUs (integer >= 0).",
+        description="Explicit N+k failover redundancy GPUs (integer >= 0; used under GPU_N_PLUS_K).",
     )
     require_mig_profile: str | None = Field(
         default=None,
@@ -162,9 +174,12 @@ class ComputeSizingResult(StrictModel):
     raw_gpus_by_concurrency: Decimal
     raw_gpus_by_vram: Decimal
     raw_gpus_required: Decimal
+    redundancy_mode: RedundancyMode = Field(default=RedundancyMode.GPU_N_PLUS_K)
     allocated_active_gpus: int
     redundancy_gpus: int
     total_allocated_gpus: int
+    active_servers: int
+    redundancy_servers: int
     allocated_servers: int
     achieved_utilization_fraction: Decimal
     total_gpu_tdp_kw: Decimal
