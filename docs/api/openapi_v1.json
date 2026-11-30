@@ -744,6 +744,36 @@
             "title": "Billed Hours Per Month",
             "description": "Billed GPU hours per month (<= 744)."
           },
+          "availability_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Availability Fraction",
+            "description": "Hardware/service uptime availability fraction of billed hours (0 < a <= 1.0).",
+            "default": "1.0"
+          },
+          "occupancy_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Occupancy Fraction",
+            "description": "Billable/utilized occupancy fraction of available GPU hours (0 < o <= 1.0).",
+            "default": "1.0"
+          },
           "committed_discount_fraction": {
             "anyOf": [
               {
@@ -842,9 +872,29 @@
             "type": "string",
             "title": "Total Billed Gpu Hours"
           },
+          "availability_fraction": {
+            "type": "string",
+            "title": "Availability Fraction"
+          },
+          "occupancy_fraction": {
+            "type": "string",
+            "title": "Occupancy Fraction"
+          },
+          "effective_available_gpu_hours": {
+            "type": "string",
+            "title": "Effective Available Gpu Hours"
+          },
+          "effective_occupied_gpu_hours": {
+            "type": "string",
+            "title": "Effective Occupied Gpu Hours"
+          },
           "effective_hourly_rate_target": {
             "type": "string",
             "title": "Effective Hourly Rate Target"
+          },
+          "cost_per_occupied_gpu_hour": {
+            "type": "string",
+            "title": "Cost Per Occupied Gpu Hour"
           },
           "gpu_rental_monthly_target": {
             "type": "string",
@@ -884,7 +934,12 @@
           "currency",
           "allocated_gpus",
           "total_billed_gpu_hours",
+          "availability_fraction",
+          "occupancy_fraction",
+          "effective_available_gpu_hours",
+          "effective_occupied_gpu_hours",
           "effective_hourly_rate_target",
+          "cost_per_occupied_gpu_hour",
           "gpu_rental_monthly_target",
           "egress_and_storage_monthly",
           "platform_fee_monthly",
@@ -963,6 +1018,10 @@
             "type": "string",
             "title": "Raw Gpus Required"
           },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "default": "GPU_N_PLUS_K"
+          },
           "allocated_active_gpus": {
             "type": "integer",
             "title": "Allocated Active Gpus"
@@ -974,6 +1033,14 @@
           "total_allocated_gpus": {
             "type": "integer",
             "title": "Total Allocated Gpus"
+          },
+          "active_servers": {
+            "type": "integer",
+            "title": "Active Servers"
+          },
+          "redundancy_servers": {
+            "type": "integer",
+            "title": "Redundancy Servers"
           },
           "allocated_servers": {
             "type": "integer",
@@ -1010,6 +1077,8 @@
           "allocated_active_gpus",
           "redundancy_gpus",
           "total_allocated_gpus",
+          "active_servers",
+          "redundancy_servers",
           "allocated_servers",
           "achieved_utilization_fraction",
           "total_gpu_tdp_kw",
@@ -1479,6 +1548,38 @@
             ],
             "title": "Monthly Opex"
           },
+          "monthly_direct_cogs": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Direct Cogs",
+            "description": "Direct monthly COGS subset of monthly_opex (defaults to monthly_opex when omitted)."
+          },
+          "ar_collection_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Ar Collection Days",
+            "description": "Accounts receivable collection lag in days (DSO; 0 = immediate cash collection).",
+            "default": 0
+          },
+          "ap_payment_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Ap Payment Days",
+            "description": "Accounts payable settlement lag in days (DPO; 0 = immediate cash payment).",
+            "default": 0
+          },
           "tax_rate_fraction": {
             "anyOf": [
               {
@@ -1586,6 +1687,30 @@
             "type": "string",
             "title": "Monthly Opex"
           },
+          "monthly_direct_cogs": {
+            "type": "string",
+            "title": "Monthly Direct Cogs"
+          },
+          "monthly_indirect_opex": {
+            "type": "string",
+            "title": "Monthly Indirect Opex"
+          },
+          "monthly_gross_profit": {
+            "type": "string",
+            "title": "Monthly Gross Profit"
+          },
+          "gross_margin_fraction": {
+            "type": "string",
+            "title": "Gross Margin Fraction"
+          },
+          "monthly_operating_profit": {
+            "type": "string",
+            "title": "Monthly Operating Profit"
+          },
+          "operating_margin_fraction": {
+            "type": "string",
+            "title": "Operating Margin Fraction"
+          },
           "monthly_ebitda": {
             "type": "string",
             "title": "Monthly Ebitda"
@@ -1593,6 +1718,18 @@
           "ebitda_margin_fraction": {
             "type": "string",
             "title": "Ebitda Margin Fraction"
+          },
+          "steady_state_ar_balance": {
+            "type": "string",
+            "title": "Steady State Ar Balance"
+          },
+          "steady_state_ap_balance": {
+            "type": "string",
+            "title": "Steady State Ap Balance"
+          },
+          "monthly_working_capital_requirement": {
+            "type": "string",
+            "title": "Monthly Working Capital Requirement"
           },
           "monthly_debt_service_emi": {
             "type": "string",
@@ -1676,8 +1813,17 @@
           "debt_principal",
           "monthly_revenue",
           "monthly_opex",
+          "monthly_direct_cogs",
+          "monthly_indirect_opex",
+          "monthly_gross_profit",
+          "gross_margin_fraction",
+          "monthly_operating_profit",
+          "operating_margin_fraction",
           "monthly_ebitda",
           "ebitda_margin_fraction",
+          "steady_state_ar_balance",
+          "steady_state_ap_balance",
+          "monthly_working_capital_requirement",
           "monthly_debt_service_emi",
           "monthly_free_cash_after_debt",
           "dscr",
@@ -2218,14 +2364,14 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "string"
               }
             ],
             "title": "Billable Units Monthly",
-            "description": "Modelled billable volume per month (> 0)."
+            "description": "Modelled billable volume per month (>= 0)."
           },
           "cost_items": {
             "items": {
@@ -2400,6 +2546,16 @@
         ],
         "title": "PricingResult",
         "description": "L4 Confidential Founder pricing & unit-economics output."
+      },
+      "RedundancyMode": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "GPU_N_PLUS_K",
+          "NODE_N_PLUS_1"
+        ],
+        "title": "RedundancyMode",
+        "description": "Explicit failure-domain redundancy mode for GPU/server capacity sizing."
       },
       "Role": {
         "type": "string",
@@ -2817,14 +2973,14 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "string"
               }
             ],
             "title": "Monthly Audio Minutes",
-            "description": "Modelled monthly billable audio minutes."
+            "description": "Modelled monthly billable audio minutes (>= 0)."
           },
           "operating_hours_per_month": {
             "anyOf": [
@@ -2931,6 +3087,10 @@
             "minimum": 1.0,
             "title": "Gpus Per Server",
             "default": 4
+          },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "default": "GPU_N_PLUS_K"
           },
           "redundancy_extra_gpus": {
             "type": "integer",
@@ -3309,11 +3469,16 @@
             "description": "Physical GPUs per server chassis for integer node rounding.",
             "default": 4
           },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "description": "Failure-domain redundancy mode: NONE, GPU_N_PLUS_K (default), or NODE_N_PLUS_1.",
+            "default": "GPU_N_PLUS_K"
+          },
           "redundancy_extra_gpus": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Redundancy Extra Gpus",
-            "description": "Explicit N+k failover redundancy GPUs (integer >= 0).",
+            "description": "Explicit N+k failover redundancy GPUs (integer >= 0; used under GPU_N_PLUS_K).",
             "default": 0
           },
           "require_mig_profile": {
