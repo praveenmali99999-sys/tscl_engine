@@ -1,0 +1,3407 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TharScale Calculation Engine API (tscl_engine)",
+    "description": "Variable-driven, independently testable engineering and commercial calculation API for Thar Sovereign Compute Labs Pvt. Ltd. (TSCL). Enforces E0-E5 evidence tracking, 4-gate governance statuses, and strict L2 vs L4 disclosure separation.",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compute/size": {
+      "post": {
+        "tags": [
+          "Compute"
+        ],
+        "summary": "Api Compute Size",
+        "operationId": "api_compute_size_api_v1_compute_size_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeSizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeSizingResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compute/rank": {
+      "post": {
+        "tags": [
+          "Compute"
+        ],
+        "summary": "Api Compute Rank",
+        "operationId": "api_compute_rank_api_v1_compute_rank_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeRankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComputeSizingResult"
+                  },
+                  "type": "array",
+                  "title": "Response Api Compute Rank Api V1 Compute Rank Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/power/calculate": {
+      "post": {
+        "tags": [
+          "Power"
+        ],
+        "summary": "Api Power Calculate",
+        "operationId": "api_power_calculate_api_v1_power_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerCalculationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerCalculationResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/rental": {
+      "post": {
+        "tags": [
+          "Commercial (L4)"
+        ],
+        "summary": "Api Commercial Rental",
+        "operationId": "api_commercial_rental_api_v1_commercial_rental_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeRentalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeRentalResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/price": {
+      "post": {
+        "tags": [
+          "Commercial (L4)"
+        ],
+        "summary": "Api Commercial Price",
+        "operationId": "api_commercial_price_api_v1_commercial_price_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/offer-l2": {
+      "post": {
+        "tags": [
+          "Customer Offer (L2)"
+        ],
+        "summary": "Api Commercial Offer L2",
+        "operationId": "api_commercial_offer_l2_api_v1_commercial_offer_l2_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOfferProjection"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/financials": {
+      "post": {
+        "tags": [
+          "Commercial (L4)"
+        ],
+        "summary": "Api Commercial Financials",
+        "operationId": "api_commercial_financials_api_v1_commercial_financials_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinancialFeasibilityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialFeasibilityResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/scenarios/compare": {
+      "post": {
+        "tags": [
+          "Scenarios (L4)"
+        ],
+        "summary": "Api Scenarios Compare",
+        "operationId": "api_scenarios_compare_api_v1_commercial_scenarios_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/PricingInput"
+                },
+                "type": "array",
+                "title": "Req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioComparisonResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commercial/scenarios/sensitivity": {
+      "post": {
+        "tags": [
+          "Scenarios (L4)"
+        ],
+        "summary": "Api Scenarios Sensitivity",
+        "operationId": "api_scenarios_sensitivity_api_v1_commercial_scenarios_sensitivity_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SensitivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensitivityMatrixResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/voice-ai-pilot": {
+      "post": {
+        "tags": [
+          "Voice AI Pilot (L4)"
+        ],
+        "summary": "Api Voice Ai Pilot L4",
+        "operationId": "api_voice_ai_pilot_l4_api_v1_workflows_voice_ai_pilot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceAIPilotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceAIPilotResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/voice-ai-pilot/offer-l2": {
+      "post": {
+        "tags": [
+          "Customer Offer (L2)"
+        ],
+        "summary": "Api Voice Ai Pilot L2",
+        "operationId": "api_voice_ai_pilot_l2_api_v1_workflows_voice_ai_pilot_offer_l2_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceAIPilotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceAICustomerOfferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditRecord": {
+        "properties": {
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version",
+            "default": "0.2.0"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module",
+            "description": "Originating calculation module and function."
+          },
+          "calculated_at_utc": {
+            "type": "string",
+            "title": "Calculated At Utc"
+          },
+          "input_sha256": {
+            "type": "string",
+            "title": "Input Sha256",
+            "description": "Deterministic SHA-256 digest of input payload."
+          },
+          "lowest_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "description": "Conservative minimum evidence grade across all supplied inputs."
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "description": "Disclosure classification of the emitted output."
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids",
+            "description": "Referenced TSCL source register IDs, if supplied."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Non-fatal engineering or commercial caveats."
+          }
+        },
+        "type": "object",
+        "required": [
+          "module",
+          "input_sha256",
+          "lowest_evidence_grade",
+          "disclosure_tier"
+        ],
+        "title": "AuditRecord",
+        "description": "Immutable provenance record attached to every engine calculation output."
+      },
+      "ComputeRankRequest": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/GPUSpec"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Candidates"
+          },
+          "workload": {
+            "$ref": "#/components/schemas/WorkloadRequirement"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "candidates",
+          "workload"
+        ],
+        "title": "ComputeRankRequest"
+      },
+      "ComputeRentalInput": {
+        "properties": {
+          "provider_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Provider Label",
+            "description": "Cloud or colocation vendor scenario label."
+          },
+          "deployment_model": {
+            "$ref": "#/components/schemas/DeploymentModel",
+            "default": "THIRD_PARTY_RENTAL"
+          },
+          "allocated_gpus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Allocated Gpus",
+            "description": "Physical integer GPU count rented."
+          },
+          "hourly_rate_per_gpu": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Hourly Rate Per Gpu",
+            "description": "Quoted or assumed hourly rate per GPU."
+          },
+          "source_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "target_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "fx_rate_to_target": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Rate To Target",
+            "description": "Explicit FX conversion rate (1 unit of source_currency in target_currency)."
+          },
+          "billed_hours_per_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 744.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Billed Hours Per Month",
+            "description": "Billed GPU hours per month (<= 744)."
+          },
+          "availability_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Availability Fraction",
+            "description": "Hardware/service uptime availability fraction of billed hours (0 < a <= 1.0).",
+            "default": "1.0"
+          },
+          "occupancy_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Occupancy Fraction",
+            "description": "Billable/utilized occupancy fraction of available GPU hours (0 < o <= 1.0).",
+            "default": "1.0"
+          },
+          "committed_discount_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Committed Discount Fraction",
+            "description": "Negotiated commitment/reserved discount fraction (0 <= d < 1).",
+            "default": "0"
+          },
+          "egress_and_storage_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Egress And Storage Monthly",
+            "description": "Monthly network egress + storage in target_currency.",
+            "default": "0"
+          },
+          "platform_fee_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Platform Fee Monthly",
+            "description": "Monthly vendor management/cluster fee in target_currency.",
+            "default": "0"
+          },
+          "includes_power": {
+            "type": "boolean",
+            "title": "Includes Power",
+            "description": "True for all-inclusive cloud rental; False if electricity is metered separately.",
+            "default": true
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider_label",
+          "allocated_gpus",
+          "hourly_rate_per_gpu",
+          "source_currency",
+          "target_currency",
+          "billed_hours_per_month"
+        ],
+        "title": "ComputeRentalInput",
+        "description": "Variable-driven input for third-party GPU rental or colocation compute cost."
+      },
+      "ComputeRentalResult": {
+        "properties": {
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label"
+          },
+          "deployment_model": {
+            "$ref": "#/components/schemas/DeploymentModel"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "allocated_gpus": {
+            "type": "integer",
+            "title": "Allocated Gpus"
+          },
+          "total_billed_gpu_hours": {
+            "type": "string",
+            "title": "Total Billed Gpu Hours"
+          },
+          "availability_fraction": {
+            "type": "string",
+            "title": "Availability Fraction"
+          },
+          "occupancy_fraction": {
+            "type": "string",
+            "title": "Occupancy Fraction"
+          },
+          "effective_available_gpu_hours": {
+            "type": "string",
+            "title": "Effective Available Gpu Hours"
+          },
+          "effective_occupied_gpu_hours": {
+            "type": "string",
+            "title": "Effective Occupied Gpu Hours"
+          },
+          "effective_hourly_rate_target": {
+            "type": "string",
+            "title": "Effective Hourly Rate Target"
+          },
+          "cost_per_occupied_gpu_hour": {
+            "type": "string",
+            "title": "Cost Per Occupied Gpu Hour"
+          },
+          "gpu_rental_monthly_target": {
+            "type": "string",
+            "title": "Gpu Rental Monthly Target"
+          },
+          "egress_and_storage_monthly": {
+            "type": "string",
+            "title": "Egress And Storage Monthly"
+          },
+          "platform_fee_monthly": {
+            "type": "string",
+            "title": "Platform Fee Monthly"
+          },
+          "total_monthly_rental_cost": {
+            "type": "string",
+            "title": "Total Monthly Rental Cost"
+          },
+          "includes_power": {
+            "type": "boolean",
+            "title": "Includes Power"
+          },
+          "cost_line_item": {
+            "$ref": "#/components/schemas/CostLineItem-Output"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider_label",
+          "deployment_model",
+          "currency",
+          "allocated_gpus",
+          "total_billed_gpu_hours",
+          "availability_fraction",
+          "occupancy_fraction",
+          "effective_available_gpu_hours",
+          "effective_occupied_gpu_hours",
+          "effective_hourly_rate_target",
+          "cost_per_occupied_gpu_hour",
+          "gpu_rental_monthly_target",
+          "egress_and_storage_monthly",
+          "platform_fee_monthly",
+          "total_monthly_rental_cost",
+          "includes_power",
+          "cost_line_item",
+          "governance",
+          "audit"
+        ],
+        "title": "ComputeRentalResult",
+        "description": "Deterministic output of monthly compute rental economics."
+      },
+      "ComputeSizeRequest": {
+        "properties": {
+          "gpu": {
+            "$ref": "#/components/schemas/GPUSpec"
+          },
+          "workload": {
+            "$ref": "#/components/schemas/WorkloadRequirement"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "gpu",
+          "workload"
+        ],
+        "title": "ComputeSizeRequest"
+      },
+      "ComputeSizingResult": {
+        "properties": {
+          "sku_name": {
+            "type": "string",
+            "title": "Sku Name"
+          },
+          "workload_id": {
+            "type": "string",
+            "title": "Workload Id"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "title": "Peak Concurrent Streams"
+          },
+          "effective_streams_per_gpu": {
+            "type": "string",
+            "title": "Effective Streams Per Gpu"
+          },
+          "usable_vram_per_gpu_gb": {
+            "type": "string",
+            "title": "Usable Vram Per Gpu Gb"
+          },
+          "total_vram_required_gb": {
+            "type": "string",
+            "title": "Total Vram Required Gb"
+          },
+          "raw_gpus_by_concurrency": {
+            "type": "string",
+            "title": "Raw Gpus By Concurrency"
+          },
+          "raw_gpus_by_vram": {
+            "type": "string",
+            "title": "Raw Gpus By Vram"
+          },
+          "raw_gpus_required": {
+            "type": "string",
+            "title": "Raw Gpus Required"
+          },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "default": "GPU_N_PLUS_K"
+          },
+          "allocated_active_gpus": {
+            "type": "integer",
+            "title": "Allocated Active Gpus"
+          },
+          "redundancy_gpus": {
+            "type": "integer",
+            "title": "Redundancy Gpus"
+          },
+          "total_allocated_gpus": {
+            "type": "integer",
+            "title": "Total Allocated Gpus"
+          },
+          "active_servers": {
+            "type": "integer",
+            "title": "Active Servers"
+          },
+          "redundancy_servers": {
+            "type": "integer",
+            "title": "Redundancy Servers"
+          },
+          "allocated_servers": {
+            "type": "integer",
+            "title": "Allocated Servers"
+          },
+          "achieved_utilization_fraction": {
+            "type": "string",
+            "title": "Achieved Utilization Fraction"
+          },
+          "total_gpu_tdp_kw": {
+            "type": "string",
+            "title": "Total Gpu Tdp Kw"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sku_name",
+          "workload_id",
+          "feasible",
+          "peak_concurrent_streams",
+          "effective_streams_per_gpu",
+          "usable_vram_per_gpu_gb",
+          "total_vram_required_gb",
+          "raw_gpus_by_concurrency",
+          "raw_gpus_by_vram",
+          "raw_gpus_required",
+          "allocated_active_gpus",
+          "redundancy_gpus",
+          "total_allocated_gpus",
+          "active_servers",
+          "redundancy_servers",
+          "allocated_servers",
+          "achieved_utilization_fraction",
+          "total_gpu_tdp_kw",
+          "governance",
+          "audit"
+        ],
+        "title": "ComputeSizingResult",
+        "description": "Deterministic output of GPU feasibility screening and integer capacity allocation."
+      },
+      "CostCategory": {
+        "type": "string",
+        "enum": [
+          "GPU_RENTAL_ALL_IN",
+          "COLOCATION_SPACE_POWER",
+          "ELECTRICITY_DIRECT",
+          "BANDWIDTH_TELECOM",
+          "EXTERNAL_API_FEES",
+          "SOFTWARE_LICENSING",
+          "OPERATIONS_SUPPORT",
+          "FACILITY_MAINTENANCE",
+          "DEPRECIATION_AMORTIZATION",
+          "OVERHEAD_GNA",
+          "OTHER"
+        ],
+        "title": "CostCategory",
+        "description": "Canonical cost categories enabling duplicate-cost validation."
+      },
+      "CostLineItem-Input": {
+        "properties": {
+          "cost_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Cost Id",
+            "description": "Unique cost line identifier."
+          },
+          "category": {
+            "$ref": "#/components/schemas/CostCategory"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "monthly_amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Amount",
+            "description": "Monthly cost in scenario currency."
+          },
+          "includes_power": {
+            "type": "boolean",
+            "title": "Includes Power",
+            "description": "True if this line already includes electricity (blocks duplicate ELECTRICITY_DIRECT).",
+            "default": false
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cost_id",
+          "category",
+          "description",
+          "monthly_amount"
+        ],
+        "title": "CostLineItem",
+        "description": "Single audited monthly cost element with unique ID and scope."
+      },
+      "CostLineItem-Output": {
+        "properties": {
+          "cost_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Cost Id",
+            "description": "Unique cost line identifier."
+          },
+          "category": {
+            "$ref": "#/components/schemas/CostCategory"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "monthly_amount": {
+            "type": "string",
+            "title": "Monthly Amount",
+            "description": "Monthly cost in scenario currency."
+          },
+          "includes_power": {
+            "type": "boolean",
+            "title": "Includes Power",
+            "description": "True if this line already includes electricity (blocks duplicate ELECTRICITY_DIRECT).",
+            "default": false
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cost_id",
+          "category",
+          "description",
+          "monthly_amount"
+        ],
+        "title": "CostLineItem",
+        "description": "Single audited monthly cost element with unique ID and scope."
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "INR",
+          "USD",
+          "EUR"
+        ],
+        "title": "Currency",
+        "description": "Supported currency ISO-4217 codes."
+      },
+      "CustomerBaseline": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "historic_invoice_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Monthly",
+            "description": "Confirmed historic monthly invoice expenditure (kept separate from projections)."
+          },
+          "historic_invoice_unit_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Unit Rate",
+            "description": "Confirmed historic unit rate (e.g. INR/audio minute)."
+          },
+          "projected_equivalent_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Projected Equivalent Monthly",
+            "description": "Comparable equivalent monthly baseline cost at modelled demand volume."
+          },
+          "projected_equivalent_unit_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Equivalent Unit Rate",
+            "description": "Comparable equivalent unit rate at modelled demand volume."
+          },
+          "baseline_is_confirmed_invoice": {
+            "type": "boolean",
+            "title": "Baseline Is Confirmed Invoice",
+            "description": "True only if backed by verified customer invoices (not published list rates).",
+            "default": false
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "currency",
+          "projected_equivalent_monthly"
+        ],
+        "title": "CustomerBaseline",
+        "description": "Customer baseline preserving historic invoices separately from projected estimates."
+      },
+      "CustomerOfferProjection": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L2_CUSTOMER_AUTHORIZED"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "title": "Billing Unit Label"
+          },
+          "billable_units_monthly": {
+            "type": "string",
+            "title": "Billable Units Monthly"
+          },
+          "proposed_monthly_price": {
+            "type": "string",
+            "title": "Proposed Monthly Price"
+          },
+          "proposed_unit_price": {
+            "type": "string",
+            "title": "Proposed Unit Price"
+          },
+          "historic_invoice_monthly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Monthly"
+          },
+          "historic_invoice_unit_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Unit Rate"
+          },
+          "comparable_baseline_monthly": {
+            "type": "string",
+            "title": "Comparable Baseline Monthly"
+          },
+          "comparable_baseline_unit_rate": {
+            "type": "string",
+            "title": "Comparable Baseline Unit Rate"
+          },
+          "estimated_customer_savings_monthly": {
+            "type": "string",
+            "title": "Estimated Customer Savings Monthly"
+          },
+          "estimated_customer_savings_fraction": {
+            "type": "string",
+            "title": "Estimated Customer Savings Fraction"
+          },
+          "baseline_is_confirmed_invoice": {
+            "type": "boolean",
+            "title": "Baseline Is Confirmed Invoice"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "currency",
+          "billing_unit_label",
+          "billable_units_monthly",
+          "proposed_monthly_price",
+          "proposed_unit_price",
+          "historic_invoice_monthly",
+          "historic_invoice_unit_rate",
+          "comparable_baseline_monthly",
+          "comparable_baseline_unit_rate",
+          "estimated_customer_savings_monthly",
+          "estimated_customer_savings_fraction",
+          "baseline_is_confirmed_invoice",
+          "governance",
+          "audit"
+        ],
+        "title": "CustomerOfferProjection",
+        "description": "L2 Customer-Authorized output strictly excluding internal delivery cost and margin."
+      },
+      "DeploymentModel": {
+        "type": "string",
+        "enum": [
+          "THIRD_PARTY_RENTAL",
+          "COLOCATION_POD",
+          "OWNED_FACILITY"
+        ],
+        "title": "DeploymentModel",
+        "description": "Supported infrastructure deployment models (asset-light first)."
+      },
+      "DisclosureTier": {
+        "type": "string",
+        "enum": [
+          "L1_PUBLIC",
+          "L2_CUSTOMER_AUTHORIZED",
+          "L3_INTERNAL_ENGINEERING",
+          "L4_CONFIDENTIAL_FOUNDER",
+          "L5_PROHIBITED"
+        ],
+        "title": "DisclosureTier",
+        "description": "Per TSCL-DPR-20261127 information disclosure classification."
+      },
+      "EvidenceGrade": {
+        "type": "string",
+        "enum": [
+          "E0",
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5"
+        ],
+        "title": "EvidenceGrade",
+        "description": "Per TSCL DEC-025 evidence grading hierarchy."
+      },
+      "FinancialFeasibilityInput": {
+        "properties": {
+          "project_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Project Label"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total_capex": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Total Capex",
+            "description": "Total initial capital expenditure (0 for asset-light pilot)."
+          },
+          "equity_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Equity Fraction",
+            "description": "Promoter equity share of CAPEX (0 < equity_fraction <= 1).",
+            "default": "1.0"
+          },
+          "debt_annual_interest_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Debt Annual Interest Rate",
+            "description": "Annual nominal debt interest rate.",
+            "default": "0"
+          },
+          "debt_tenor_months": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Debt Tenor Months",
+            "description": "Debt amortization tenor in months.",
+            "default": 0
+          },
+          "monthly_revenue": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Revenue"
+          },
+          "monthly_opex": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Opex"
+          },
+          "monthly_direct_cogs": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Direct Cogs",
+            "description": "Direct monthly COGS subset of monthly_opex (defaults to monthly_opex when omitted)."
+          },
+          "ar_collection_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Ar Collection Days",
+            "description": "Accounts receivable collection lag in days (DSO; 0 = immediate cash collection).",
+            "default": 0
+          },
+          "ap_payment_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Ap Payment Days",
+            "description": "Accounts payable settlement lag in days (DPO; 0 = immediate cash payment).",
+            "default": 0
+          },
+          "tax_rate_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Rate Fraction",
+            "default": "0"
+          },
+          "project_horizon_months": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 1.0,
+            "title": "Project Horizon Months",
+            "description": "Appraisal horizon in months."
+          },
+          "discount_rate_annual": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Discount Rate Annual",
+            "description": "Annual discount rate for NPV appraisal."
+          },
+          "salvage_value_end": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Salvage Value End",
+            "default": "0"
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_label",
+          "currency",
+          "total_capex",
+          "monthly_revenue",
+          "monthly_opex",
+          "project_horizon_months",
+          "discount_rate_annual"
+        ],
+        "title": "FinancialFeasibilityInput",
+        "description": "Variable-driven financial appraisal input supporting both zero-CAPEX pilots and CAPEX projects."
+      },
+      "FinancialFeasibilityResult": {
+        "properties": {
+          "project_label": {
+            "type": "string",
+            "title": "Project Label"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total_capex": {
+            "type": "string",
+            "title": "Total Capex"
+          },
+          "promoter_equity": {
+            "type": "string",
+            "title": "Promoter Equity"
+          },
+          "debt_principal": {
+            "type": "string",
+            "title": "Debt Principal"
+          },
+          "monthly_revenue": {
+            "type": "string",
+            "title": "Monthly Revenue"
+          },
+          "monthly_opex": {
+            "type": "string",
+            "title": "Monthly Opex"
+          },
+          "monthly_direct_cogs": {
+            "type": "string",
+            "title": "Monthly Direct Cogs"
+          },
+          "monthly_indirect_opex": {
+            "type": "string",
+            "title": "Monthly Indirect Opex"
+          },
+          "monthly_gross_profit": {
+            "type": "string",
+            "title": "Monthly Gross Profit"
+          },
+          "gross_margin_fraction": {
+            "type": "string",
+            "title": "Gross Margin Fraction"
+          },
+          "monthly_operating_profit": {
+            "type": "string",
+            "title": "Monthly Operating Profit"
+          },
+          "operating_margin_fraction": {
+            "type": "string",
+            "title": "Operating Margin Fraction"
+          },
+          "monthly_ebitda": {
+            "type": "string",
+            "title": "Monthly Ebitda"
+          },
+          "ebitda_margin_fraction": {
+            "type": "string",
+            "title": "Ebitda Margin Fraction"
+          },
+          "steady_state_ar_balance": {
+            "type": "string",
+            "title": "Steady State Ar Balance"
+          },
+          "steady_state_ap_balance": {
+            "type": "string",
+            "title": "Steady State Ap Balance"
+          },
+          "monthly_working_capital_requirement": {
+            "type": "string",
+            "title": "Monthly Working Capital Requirement"
+          },
+          "monthly_debt_service_emi": {
+            "type": "string",
+            "title": "Monthly Debt Service Emi"
+          },
+          "monthly_free_cash_after_debt": {
+            "type": "string",
+            "title": "Monthly Free Cash After Debt"
+          },
+          "dscr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dscr"
+          },
+          "simple_payback_months": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simple Payback Months"
+          },
+          "unlevered_npv": {
+            "type": "string",
+            "title": "Unlevered Npv"
+          },
+          "levered_npv": {
+            "type": "string",
+            "title": "Levered Npv"
+          },
+          "unlevered_irr_annual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlevered Irr Annual"
+          },
+          "levered_irr_annual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levered Irr Annual"
+          },
+          "capex_commitment_authorized": {
+            "type": "boolean",
+            "title": "Capex Commitment Authorized",
+            "default": false
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_label",
+          "currency",
+          "total_capex",
+          "promoter_equity",
+          "debt_principal",
+          "monthly_revenue",
+          "monthly_opex",
+          "monthly_direct_cogs",
+          "monthly_indirect_opex",
+          "monthly_gross_profit",
+          "gross_margin_fraction",
+          "monthly_operating_profit",
+          "operating_margin_fraction",
+          "monthly_ebitda",
+          "ebitda_margin_fraction",
+          "steady_state_ar_balance",
+          "steady_state_ap_balance",
+          "monthly_working_capital_requirement",
+          "monthly_debt_service_emi",
+          "monthly_free_cash_after_debt",
+          "dscr",
+          "simple_payback_months",
+          "unlevered_npv",
+          "levered_npv",
+          "unlevered_irr_annual",
+          "levered_irr_annual",
+          "governance",
+          "audit"
+        ],
+        "title": "FinancialFeasibilityResult",
+        "description": "Deterministic L4 financial appraisal result."
+      },
+      "GPUSpec": {
+        "properties": {
+          "sku_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Sku Name",
+            "description": "Accelerator SKU identifier."
+          },
+          "architecture": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Architecture",
+            "description": "Hardware microarchitecture."
+          },
+          "vram_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vram Gb",
+            "description": "Total GPU VRAM in GB."
+          },
+          "memory_bandwidth_gbps": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Memory Bandwidth Gbps",
+            "description": "Memory bandwidth in GB/s."
+          },
+          "tdp_watts": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tdp Watts",
+            "description": "Maximum thermal design power per GPU in Watts."
+          },
+          "supported_precisions": {
+            "items": {
+              "$ref": "#/components/schemas/PrecisionFormat"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Supported Precisions",
+            "description": "Explicitly supported compute precision formats."
+          },
+          "peak_tflops_by_precision": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/PrecisionFormat"
+            },
+            "type": "object",
+            "title": "Peak Tflops By Precision",
+            "description": "Optional dense peak TFLOPS per precision format."
+          },
+          "supports_mig": {
+            "type": "boolean",
+            "title": "Supports Mig",
+            "description": "Whether hardware Multi-Instance GPU (MIG) partitioning is supported."
+          },
+          "mig_profiles": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Mig Profiles",
+            "description": "Supported MIG profiles mapped to VRAM per slice in GB (e.g. '1g.18gb': 18)."
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sku_name",
+          "architecture",
+          "vram_gb",
+          "memory_bandwidth_gbps",
+          "tdp_watts",
+          "supported_precisions",
+          "supports_mig"
+        ],
+        "title": "GPUSpec",
+        "description": "Variable-driven technical specification of a single candidate GPU SKU."
+      },
+      "GateState": {
+        "type": "string",
+        "enum": [
+          "PASSED",
+          "FAILED",
+          "UNVERIFIED",
+          "PENDING",
+          "BLOCKED"
+        ],
+        "title": "GateState",
+        "description": "Status of an independent governance gate."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "platform",
+          "engine",
+          "engine_version",
+          "api_version"
+        ],
+        "title": "HealthResponse"
+      },
+      "PowerCalculationInput": {
+        "properties": {
+          "site_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Site Label",
+            "description": "Candidate location or scenario label."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "allocated_gpus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Allocated Gpus",
+            "description": "Allocated physical GPU count."
+          },
+          "gpu_tdp_watts": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Gpu Tdp Watts",
+            "description": "Max TDP per GPU in Watts."
+          },
+          "gpu_load_factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Gpu Load Factor",
+            "description": "Average active GPU power draw fraction of TDP (0 < lf <= 1)."
+          },
+          "host_overhead_watts_per_server": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Host Overhead Watts Per Server",
+            "description": "CPU, RAM, NVMe, NIC, and chassis power draw per server in Watts."
+          },
+          "allocated_servers": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Allocated Servers",
+            "description": "Physical server count."
+          },
+          "network_and_storage_kw": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Network And Storage Kw",
+            "description": "Shared network/storage IT load in kW.",
+            "default": "0"
+          },
+          "base_pue": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Base Pue",
+            "description": "Facility PUE at reference ambient temperature."
+          },
+          "ambient_temp_c": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 65.0,
+                "minimum": -50.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Ambient Temp C",
+            "description": "Operating ambient temperature in deg C."
+          },
+          "reference_temp_c": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 65.0,
+                "minimum": -50.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Reference Temp C",
+            "description": "Reference design ambient temperature in deg C."
+          },
+          "pue_temp_slope_per_c": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Pue Temp Slope Per C",
+            "description": "Incremental PUE penalty per deg C above reference_temp_c.",
+            "default": "0"
+          },
+          "wue_liters_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Wue Liters Per Kwh",
+            "description": "Water Usage Effectiveness in L/kWh (0 for closed-loop dry cooling)."
+          },
+          "operating_hours_per_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 744.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Operating Hours Per Month",
+            "description": "Operating hours in the modelled month (<= 744)."
+          },
+          "tariff_components": {
+            "items": {
+              "$ref": "#/components/schemas/TariffComponent"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tariff Components",
+            "description": "Explicit disaggregated electricity tariff components."
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "site_label",
+          "currency",
+          "allocated_gpus",
+          "gpu_tdp_watts",
+          "gpu_load_factor",
+          "host_overhead_watts_per_server",
+          "allocated_servers",
+          "base_pue",
+          "ambient_temp_c",
+          "reference_temp_c",
+          "wue_liters_per_kwh",
+          "operating_hours_per_month",
+          "tariff_components"
+        ],
+        "title": "PowerCalculationInput",
+        "description": "Variable-driven IT power, thermal derating, PUE, WUE, and electricity cost inputs."
+      },
+      "PowerCalculationResult": {
+        "properties": {
+          "site_label": {
+            "type": "string",
+            "title": "Site Label"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "gpu_it_load_kw": {
+            "type": "string",
+            "title": "Gpu It Load Kw"
+          },
+          "host_it_load_kw": {
+            "type": "string",
+            "title": "Host It Load Kw"
+          },
+          "total_it_load_kw": {
+            "type": "string",
+            "title": "Total It Load Kw"
+          },
+          "effective_pue": {
+            "type": "string",
+            "title": "Effective Pue"
+          },
+          "cooling_and_aux_load_kw": {
+            "type": "string",
+            "title": "Cooling And Aux Load Kw"
+          },
+          "total_facility_load_kw": {
+            "type": "string",
+            "title": "Total Facility Load Kw"
+          },
+          "monthly_it_energy_kwh": {
+            "type": "string",
+            "title": "Monthly It Energy Kwh"
+          },
+          "monthly_facility_energy_kwh": {
+            "type": "string",
+            "title": "Monthly Facility Energy Kwh"
+          },
+          "monthly_water_liters": {
+            "type": "string",
+            "title": "Monthly Water Liters"
+          },
+          "gross_tariff_per_kwh": {
+            "type": "string",
+            "title": "Gross Tariff Per Kwh"
+          },
+          "net_landed_tariff_per_kwh": {
+            "type": "string",
+            "title": "Net Landed Tariff Per Kwh"
+          },
+          "monthly_electricity_cost": {
+            "type": "string",
+            "title": "Monthly Electricity Cost"
+          },
+          "electricity_cost_per_gpu_hour": {
+            "type": "string",
+            "title": "Electricity Cost Per Gpu Hour"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "site_label",
+          "currency",
+          "gpu_it_load_kw",
+          "host_it_load_kw",
+          "total_it_load_kw",
+          "effective_pue",
+          "cooling_and_aux_load_kw",
+          "total_facility_load_kw",
+          "monthly_it_energy_kwh",
+          "monthly_facility_energy_kwh",
+          "monthly_water_liters",
+          "gross_tariff_per_kwh",
+          "net_landed_tariff_per_kwh",
+          "monthly_electricity_cost",
+          "electricity_cost_per_gpu_hour",
+          "governance",
+          "audit"
+        ],
+        "title": "PowerCalculationResult",
+        "description": "Deterministic output of facility power, thermal derating, water, and electricity cost."
+      },
+      "PrecisionFormat": {
+        "type": "string",
+        "enum": [
+          "FP64",
+          "FP32",
+          "TF32",
+          "FP16",
+          "BF16",
+          "FP8",
+          "FP4",
+          "INT8",
+          "INT4"
+        ],
+        "title": "PrecisionFormat",
+        "description": "Numerical precision formats for accelerator feasibility checks."
+      },
+      "PricingInput": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Scenario Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Billing Unit Label",
+            "description": "e.g. 'audio_minute', '1M_tokens', 'gpu_hour'."
+          },
+          "billable_units_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Billable Units Monthly",
+            "description": "Modelled billable volume per month (>= 0)."
+          },
+          "cost_items": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineItem-Input"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Cost Items",
+            "description": "Disaggregated monthly delivery cost items."
+          },
+          "target_margin_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Margin Fraction",
+            "description": "Target gross margin fraction (0 <= margin < 1). Selling price = cost / (1 - margin)."
+          },
+          "customer_baseline": {
+            "$ref": "#/components/schemas/CustomerBaseline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "currency",
+          "billing_unit_label",
+          "billable_units_monthly",
+          "cost_items",
+          "target_margin_fraction",
+          "customer_baseline"
+        ],
+        "title": "PricingInput",
+        "description": "Variable-driven unit economics & pricing input per TSCL-DPR-20261127."
+      },
+      "PricingResult": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L4_CONFIDENTIAL_FOUNDER"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "title": "Billing Unit Label"
+          },
+          "billable_units_monthly": {
+            "type": "string",
+            "title": "Billable Units Monthly"
+          },
+          "cost_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineItem-Output"
+            },
+            "type": "array",
+            "title": "Cost Breakdown"
+          },
+          "full_delivery_cost_monthly": {
+            "type": "string",
+            "title": "Full Delivery Cost Monthly"
+          },
+          "unit_delivery_cost": {
+            "type": "string",
+            "title": "Unit Delivery Cost"
+          },
+          "target_margin_fraction": {
+            "type": "string",
+            "title": "Target Margin Fraction"
+          },
+          "selling_price_monthly": {
+            "type": "string",
+            "title": "Selling Price Monthly"
+          },
+          "selling_unit_price": {
+            "type": "string",
+            "title": "Selling Unit Price"
+          },
+          "gross_margin_monthly": {
+            "type": "string",
+            "title": "Gross Margin Monthly"
+          },
+          "achieved_gross_margin_fraction": {
+            "type": "string",
+            "title": "Achieved Gross Margin Fraction"
+          },
+          "historic_invoice_monthly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Monthly"
+          },
+          "historic_invoice_unit_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historic Invoice Unit Rate"
+          },
+          "comparable_baseline_monthly": {
+            "type": "string",
+            "title": "Comparable Baseline Monthly"
+          },
+          "comparable_baseline_unit_rate": {
+            "type": "string",
+            "title": "Comparable Baseline Unit Rate"
+          },
+          "customer_savings_monthly": {
+            "type": "string",
+            "title": "Customer Savings Monthly"
+          },
+          "customer_savings_fraction": {
+            "type": "string",
+            "title": "Customer Savings Fraction"
+          },
+          "is_customer_savings_positive": {
+            "type": "boolean",
+            "title": "Is Customer Savings Positive"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "currency",
+          "billing_unit_label",
+          "billable_units_monthly",
+          "cost_breakdown",
+          "full_delivery_cost_monthly",
+          "unit_delivery_cost",
+          "target_margin_fraction",
+          "selling_price_monthly",
+          "selling_unit_price",
+          "gross_margin_monthly",
+          "achieved_gross_margin_fraction",
+          "historic_invoice_monthly",
+          "historic_invoice_unit_rate",
+          "comparable_baseline_monthly",
+          "comparable_baseline_unit_rate",
+          "customer_savings_monthly",
+          "customer_savings_fraction",
+          "is_customer_savings_positive",
+          "governance",
+          "audit"
+        ],
+        "title": "PricingResult",
+        "description": "L4 Confidential Founder pricing & unit-economics output."
+      },
+      "RedundancyMode": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "GPU_N_PLUS_K",
+          "NODE_N_PLUS_1"
+        ],
+        "title": "RedundancyMode",
+        "description": "Explicit failure-domain redundancy mode for GPU/server capacity sizing."
+      },
+      "ScenarioComparisonResult": {
+        "properties": {
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/PricingResult"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          },
+          "lowest_unit_cost_scenario": {
+            "type": "string",
+            "title": "Lowest Unit Cost Scenario"
+          },
+          "highest_savings_scenario": {
+            "type": "string",
+            "title": "Highest Savings Scenario"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenarios",
+          "lowest_unit_cost_scenario",
+          "highest_savings_scenario",
+          "audit"
+        ],
+        "title": "ScenarioComparisonResult",
+        "description": "Ranked multi-scenario comparison output."
+      },
+      "SensitivityCell": {
+        "properties": {
+          "cost_multiplier": {
+            "type": "string",
+            "title": "Cost Multiplier"
+          },
+          "target_margin_fraction": {
+            "type": "string",
+            "title": "Target Margin Fraction"
+          },
+          "full_delivery_cost_monthly": {
+            "type": "string",
+            "title": "Full Delivery Cost Monthly"
+          },
+          "selling_price_monthly": {
+            "type": "string",
+            "title": "Selling Price Monthly"
+          },
+          "selling_unit_price": {
+            "type": "string",
+            "title": "Selling Unit Price"
+          },
+          "gross_margin_monthly": {
+            "type": "string",
+            "title": "Gross Margin Monthly"
+          },
+          "customer_savings_monthly": {
+            "type": "string",
+            "title": "Customer Savings Monthly"
+          },
+          "customer_savings_fraction": {
+            "type": "string",
+            "title": "Customer Savings Fraction"
+          },
+          "viable_positive_savings": {
+            "type": "boolean",
+            "title": "Viable Positive Savings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cost_multiplier",
+          "target_margin_fraction",
+          "full_delivery_cost_monthly",
+          "selling_price_monthly",
+          "selling_unit_price",
+          "gross_margin_monthly",
+          "customer_savings_monthly",
+          "customer_savings_fraction",
+          "viable_positive_savings"
+        ],
+        "title": "SensitivityCell",
+        "description": "Single cell in a cost-shock x margin-target sensitivity matrix."
+      },
+      "SensitivityMatrixResult": {
+        "properties": {
+          "base_scenario_name": {
+            "type": "string",
+            "title": "Base Scenario Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/SensitivityCell"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "viable_cell_count": {
+            "type": "integer",
+            "title": "Viable Cell Count"
+          },
+          "total_cell_count": {
+            "type": "integer",
+            "title": "Total Cell Count"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_scenario_name",
+          "currency",
+          "viable_cell_count",
+          "total_cell_count",
+          "audit"
+        ],
+        "title": "SensitivityMatrixResult",
+        "description": "Deterministic 2D sensitivity sweep output for downside/upside analysis."
+      },
+      "SensitivityRequest": {
+        "properties": {
+          "base_input": {
+            "$ref": "#/components/schemas/PricingInput"
+          },
+          "cost_multipliers": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Cost Multipliers"
+          },
+          "margin_targets": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Margin Targets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_input",
+          "cost_multipliers",
+          "margin_targets"
+        ],
+        "title": "SensitivityRequest"
+      },
+      "TariffComponent": {
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Component Id",
+            "description": "Unique tariff component identifier."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "rate_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Rate Per Kwh",
+            "description": "Charge per kWh in specified currency."
+          },
+          "waiver_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Waiver Fraction",
+            "description": "Statutory/policy waiver fraction (0 = none, 1 = 100% exempt).",
+            "default": "0"
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "component_id",
+          "label",
+          "rate_per_kwh"
+        ],
+        "title": "TariffComponent",
+        "description": "Single electricity tariff component with duplicate-charge protection."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValidationGateStatus": {
+        "properties": {
+          "mathematical_validation": {
+            "$ref": "#/components/schemas/GateState",
+            "description": "Status of deterministic formula and invariant checks."
+          },
+          "engineering_validation": {
+            "$ref": "#/components/schemas/GateState",
+            "description": "Requires >= E3/E4 verified hardware, concurrency, and thermal inputs.",
+            "default": "UNVERIFIED"
+          },
+          "commercial_validation": {
+            "$ref": "#/components/schemas/GateState",
+            "description": "Requires >= E3/E5 verified vendor quotes and confirmed customer baselines.",
+            "default": "UNVERIFIED"
+          },
+          "founder_approval": {
+            "$ref": "#/components/schemas/GateState",
+            "description": "Final Founder sign-off; engine outputs cannot self-approve.",
+            "default": "PENDING"
+          },
+          "release_blocked": {
+            "type": "boolean",
+            "title": "Release Blocked",
+            "description": "True whenever any gate is not PASSED/approved for production commitment.",
+            "default": true
+          },
+          "blocking_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocking Reasons",
+            "description": "Explicit human-readable reasons preventing commercial/production release."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mathematical_validation"
+        ],
+        "title": "ValidationGateStatus",
+        "description": "Four independent governance statuses required by TSCL-DEV-002 Task 6.\n\nThe engine may evaluate mathematical validity and derive engineering/commercial\nverification states strictly from input evidence grades, but Founder approval\nis ALWAYS PENDING unless explicitly authorized outside code execution."
+      },
+      "VoiceAICustomerOfferResponse": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L2_CUSTOMER_AUTHORIZED"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          },
+          "average_concurrent_streams": {
+            "type": "string",
+            "title": "Average Concurrent Streams"
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "title": "Peak Concurrent Streams"
+          },
+          "recommended_gpu_sku": {
+            "type": "string",
+            "title": "Recommended Gpu Sku"
+          },
+          "total_allocated_gpus": {
+            "type": "integer",
+            "title": "Total Allocated Gpus"
+          },
+          "allocated_servers": {
+            "type": "integer",
+            "title": "Allocated Servers"
+          },
+          "customer_offer_l2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerOfferProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "feasible",
+          "infeasibility_reasons",
+          "average_concurrent_streams",
+          "peak_concurrent_streams",
+          "recommended_gpu_sku",
+          "total_allocated_gpus",
+          "allocated_servers",
+          "customer_offer_l2",
+          "governance",
+          "audit"
+        ],
+        "title": "VoiceAICustomerOfferResponse",
+        "description": "Strict L2 customer-facing Voice AI response with zero internal cost/margin fields."
+      },
+      "VoiceAIPilotInput": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Scenario Name"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "deployment_model": {
+            "$ref": "#/components/schemas/DeploymentModel",
+            "default": "THIRD_PARTY_RENTAL"
+          },
+          "monthly_audio_minutes": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Audio Minutes",
+            "description": "Modelled monthly billable audio minutes (>= 0)."
+          },
+          "operating_hours_per_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 744.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Operating Hours Per Month"
+          },
+          "peak_to_average_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Peak To Average Ratio"
+          },
+          "demand_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "candidate_gpu": {
+            "$ref": "#/components/schemas/GPUSpec"
+          },
+          "required_precision": {
+            "$ref": "#/components/schemas/PrecisionFormat"
+          },
+          "streams_per_gpu_at_sla": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Streams Per Gpu At Sla"
+          },
+          "model_vram_footprint_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Model Vram Footprint Gb"
+          },
+          "kv_cache_gb_per_stream": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Kv Cache Gb Per Stream"
+          },
+          "vram_safety_headroom_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 0.9,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vram Safety Headroom Fraction",
+            "default": "0.10"
+          },
+          "target_utilization_cap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Utilization Cap",
+            "default": "0.85"
+          },
+          "gpus_per_server": {
+            "type": "integer",
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Gpus Per Server",
+            "default": 4
+          },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "default": "GPU_N_PLUS_K"
+          },
+          "redundancy_extra_gpus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Redundancy Extra Gpus",
+            "default": 0
+          },
+          "require_mig_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Mig Profile"
+          },
+          "allow_tensor_parallel": {
+            "type": "boolean",
+            "title": "Allow Tensor Parallel",
+            "default": false
+          },
+          "workload_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "provider_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Provider Label"
+          },
+          "gpu_hourly_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Gpu Hourly Rate"
+          },
+          "rate_currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "fx_rate_to_target": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Rate To Target"
+          },
+          "billed_hours_per_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 744.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Billed Hours Per Month"
+          },
+          "committed_discount_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Committed Discount Fraction",
+            "default": "0"
+          },
+          "egress_and_storage_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Egress And Storage Monthly",
+            "default": "0"
+          },
+          "platform_fee_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Platform Fee Monthly",
+            "default": "0"
+          },
+          "rental_includes_power": {
+            "type": "boolean",
+            "title": "Rental Includes Power",
+            "default": true
+          },
+          "rental_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "separate_power_input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCalculationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "additional_cost_items": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineItem-Input"
+            },
+            "type": "array",
+            "title": "Additional Cost Items"
+          },
+          "target_margin_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Margin Fraction"
+          },
+          "customer_baseline": {
+            "$ref": "#/components/schemas/CustomerBaseline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "currency",
+          "monthly_audio_minutes",
+          "operating_hours_per_month",
+          "peak_to_average_ratio",
+          "candidate_gpu",
+          "required_precision",
+          "streams_per_gpu_at_sla",
+          "model_vram_footprint_gb",
+          "kv_cache_gb_per_stream",
+          "provider_label",
+          "gpu_hourly_rate",
+          "rate_currency",
+          "billed_hours_per_month",
+          "target_margin_fraction",
+          "customer_baseline"
+        ],
+        "title": "VoiceAIPilotInput",
+        "description": "Variable-driven input for the end-to-end Voice AI asset-light service pilot."
+      },
+      "VoiceAIPilotResult": {
+        "properties": {
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L4_CONFIDENTIAL_FOUNDER"
+          },
+          "average_concurrent_streams": {
+            "type": "string",
+            "title": "Average Concurrent Streams"
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "title": "Peak Concurrent Streams"
+          },
+          "compute_sizing": {
+            "$ref": "#/components/schemas/ComputeSizingResult"
+          },
+          "rental_economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComputeRentalResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "power_economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCalculationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pricing_l4": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_offer_l2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerOfferProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "production_commitment_authorized": {
+            "type": "boolean",
+            "title": "Production Commitment Authorized",
+            "default": false
+          },
+          "capex_commitment_authorized": {
+            "type": "boolean",
+            "title": "Capex Commitment Authorized",
+            "default": false
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_name",
+          "average_concurrent_streams",
+          "peak_concurrent_streams",
+          "compute_sizing",
+          "rental_economics",
+          "power_economics",
+          "pricing_l4",
+          "customer_offer_l2",
+          "governance",
+          "audit"
+        ],
+        "title": "VoiceAIPilotResult",
+        "description": "Full L4 Confidential Founder output for the Voice AI asset-light pilot."
+      },
+      "WorkloadRequirement": {
+        "properties": {
+          "workload_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Workload Id",
+            "description": "Workload category identifier (e.g. WL-01)."
+          },
+          "workload_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Workload Name",
+            "description": "Human-readable workload label."
+          },
+          "required_precision": {
+            "$ref": "#/components/schemas/PrecisionFormat",
+            "description": "Required numerical precision."
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Peak Concurrent Streams",
+            "description": "Peak simultaneous active streams/sessions to serve."
+          },
+          "streams_per_gpu_at_sla": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Streams Per Gpu At Sla",
+            "description": "Verified or assumed sustainable concurrent streams per single GPU meeting SLA."
+          },
+          "model_vram_footprint_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Model Vram Footprint Gb",
+            "description": "Static model weights + runtime framework VRAM footprint per replica in GB."
+          },
+          "kv_cache_gb_per_stream": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Kv Cache Gb Per Stream",
+            "description": "Incremental KV-cache / audio buffer VRAM per concurrent stream in GB.",
+            "default": "0"
+          },
+          "vram_safety_headroom_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 0.9,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vram Safety Headroom Fraction",
+            "description": "Reserved VRAM safety margin fraction (0 <= headroom < 0.90).",
+            "default": "0.10"
+          },
+          "target_utilization_cap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Utilization Cap",
+            "description": "Maximum design utilization cap per GPU (0 < cap <= 1.0).",
+            "default": "0.85"
+          },
+          "gpus_per_server": {
+            "type": "integer",
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Gpus Per Server",
+            "description": "Physical GPUs per server chassis for integer node rounding.",
+            "default": 4
+          },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "description": "Failure-domain redundancy mode: NONE, GPU_N_PLUS_K (default), or NODE_N_PLUS_1.",
+            "default": "GPU_N_PLUS_K"
+          },
+          "redundancy_extra_gpus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Redundancy Extra Gpus",
+            "description": "Explicit N+k failover redundancy GPUs (integer >= 0; used under GPU_N_PLUS_K).",
+            "default": 0
+          },
+          "require_mig_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Mig Profile",
+            "description": "Optional required MIG profile name; rejected if GPU does not support it."
+          },
+          "allow_tensor_parallel": {
+            "type": "boolean",
+            "title": "Allow Tensor Parallel",
+            "description": "If True, allows splitting static model footprint across multiple GPUs.",
+            "default": false
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workload_id",
+          "workload_name",
+          "required_precision",
+          "peak_concurrent_streams",
+          "streams_per_gpu_at_sla",
+          "model_vram_footprint_gb"
+        ],
+        "title": "WorkloadRequirement",
+        "description": "Variable-driven workload demand and per-GPU throughput specification."
+      }
+    }
+  }
+}
