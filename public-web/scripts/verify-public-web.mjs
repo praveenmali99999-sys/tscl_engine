@@ -21,6 +21,7 @@ const REQUIRED_FILES = [
   "about/index.html",
   "contact/index.html",
   "404.html",
+  "favicon.ico",
   "_headers",
 ];
 
@@ -53,6 +54,23 @@ check("out/ directory exists", fs.existsSync(outDir));
 for (const rel of REQUIRED_FILES) {
   const full = path.join(outDir, rel);
   check(`Static artifact exists: out/${rel}`, fs.existsSync(full));
+}
+
+// 1b. Verify required Cloudflare security headers are present in out/_headers
+const headersPath = path.join(outDir, "_headers");
+if (fs.existsSync(headersPath)) {
+  const headersContent = fs.readFileSync(headersPath, "utf8");
+  for (const requiredHeader of [
+    "X-Content-Type-Options: nosniff",
+    "X-Frame-Options: DENY",
+    "Referrer-Policy: strict-origin-when-cross-origin",
+    "Permissions-Policy:",
+    "Strict-Transport-Security:",
+    "Content-Security-Policy:",
+    "X-TSCL-Disclosure-Tier: L1_PUBLIC",
+  ]) {
+    check(`Security header configured: ${requiredHeader}`, headersContent.includes(requiredHeader));
+  }
 }
 
 // 2. Recursive confidentiality scan across src/ and out/
