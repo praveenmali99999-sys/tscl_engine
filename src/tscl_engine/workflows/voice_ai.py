@@ -38,6 +38,7 @@ from tscl_engine.core import (
     PowerCalculationInput,
     PowerCalculationResult,
     PrecisionFormat,
+    RedundancyMode,
     StrictModel,
     ValidationGateStatus,
     WorkloadRequirement,
@@ -56,7 +57,7 @@ class VoiceAIPilotInput(StrictModel):
     deployment_model: DeploymentModel = Field(default=DeploymentModel.THIRD_PARTY_RENTAL)
 
     # 1. Customer demand
-    monthly_audio_minutes: Decimal = Field(gt=0, description="Modelled monthly billable audio minutes.")
+    monthly_audio_minutes: Decimal = Field(ge=0, description="Modelled monthly billable audio minutes (>= 0).")
     operating_hours_per_month: Decimal = Field(gt=0, le=Decimal("744"))
     peak_to_average_ratio: Decimal = Field(ge=Decimal("1.0"))
     demand_evidence_grade: EvidenceGrade = Field(default=EvidenceGrade.E0)
@@ -70,6 +71,7 @@ class VoiceAIPilotInput(StrictModel):
     vram_safety_headroom_fraction: Decimal = Field(ge=0, lt=Decimal("0.9"), default=Decimal("0.10"))
     target_utilization_cap: Decimal = Field(gt=0, le=Decimal("1"), default=Decimal("0.85"))
     gpus_per_server: int = Field(ge=1, le=16, default=4)
+    redundancy_mode: RedundancyMode = Field(default=RedundancyMode.GPU_N_PLUS_K)
     redundancy_extra_gpus: int = Field(ge=0, default=0)
     require_mig_profile: str | None = Field(default=None)
     allow_tensor_parallel: bool = Field(default=False)
@@ -159,6 +161,7 @@ def run_voice_ai_pilot_workflow(inp: VoiceAIPilotInput) -> VoiceAIPilotResult:
         vram_safety_headroom_fraction=inp.vram_safety_headroom_fraction,
         target_utilization_cap=inp.target_utilization_cap,
         gpus_per_server=inp.gpus_per_server,
+        redundancy_mode=inp.redundancy_mode,
         redundancy_extra_gpus=inp.redundancy_extra_gpus,
         require_mig_profile=inp.require_mig_profile,
         allow_tensor_parallel=inp.allow_tensor_parallel,

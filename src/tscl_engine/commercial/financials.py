@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 from tscl_engine.core import (
     AuditRecord,
     Currency,
+    DAYS_PER_STANDARD_MONTH,
     DisclosureTier,
     EvidenceGrade,
     StrictModel,
@@ -39,6 +40,23 @@ class FinancialFeasibilityInput(StrictModel):
     debt_tenor_months: int = Field(ge=0, default=0, description="Debt amortization tenor in months.")
     monthly_revenue: Decimal = Field(ge=0)
     monthly_opex: Decimal = Field(ge=0)
+    monthly_direct_cogs: Decimal | None = Field(
+        default=None,
+        ge=0,
+        description="Direct monthly COGS subset of monthly_opex (defaults to monthly_opex when omitted).",
+    )
+    ar_collection_days: int = Field(
+        default=0,
+        ge=0,
+        le=365,
+        description="Accounts receivable collection lag in days (DSO; 0 = immediate cash collection).",
+    )
+    ap_payment_days: int = Field(
+        default=0,
+        ge=0,
+        le=365,
+        description="Accounts payable settlement lag in days (DPO; 0 = immediate cash payment).",
+    )
     tax_rate_fraction: Decimal = Field(ge=0, lt=Decimal("1"), default=Decimal("0"))
     project_horizon_months: int = Field(ge=1, le=240, description="Appraisal horizon in months.")
     discount_rate_annual: Decimal = Field(
@@ -54,13 +72,16 @@ class FinancialFeasibilityInput(StrictModel):
         "debt_annual_interest_rate",
         "monthly_revenue",
         "monthly_opex",
+        "monthly_direct_cogs",
         "tax_rate_fraction",
         "discount_rate_annual",
         "salvage_value_end",
         mode="before",
     )
     @classmethod
-    def _coerce_dec(cls, v: object) -> Decimal:
+    def _coerce_dec(cls, v: object) -> Decimal | None:
+        if v is None:
+            return None
         return to_decimal(v)  # type: ignore[arg-type]
 
     @model_validator(mode="after")
@@ -68,6 +89,11 @@ class FinancialFeasibilityInput(StrictModel):
         debt = self.total_capex * (Decimal("1") - self.equity_fraction)
         if debt > 0 and self.debt_tenor_months <= 0:
             raise ValueError("debt_tenor_months must be > 0 when debt principal > 0.")
+        if self.monthly_direct_cogs is not None and self.monthly_direct_cogs > self.monthly_opex:
+            raise ValueError(
+                f"monthly_direct_cogs ({self.monthly_direct_cogs}) cannot exceed "
+                f"monthly_opex ({self.monthly_opex})."
+            )
         return self
 
 
@@ -81,8 +107,17 @@ class FinancialFeasibilityResult(StrictModel):
     debt_principal: Decimal
     monthly_revenue: Decimal
     monthly_opex: Decimal
+    monthly_direct_cogs: Decimal
+    monthly_indirect_opex: Decimal
+    monthly_gross_profit: Decimal
+    gross_margin_fraction: Decimal
+    monthly_operating_profit: Decimal
+    operating_margin_fraction: Decimal
     monthly_ebitda: Decimal
     ebitda_margin_fraction: Decimal
+    steady_state_ar_balance: Decimal
+    steady_state_ap_balance: Decimal
+    monthly_working_capital_requirement: Decimal
     monthly_debt_service_emi: Decimal
     monthly_free_cash_after_debt: Decimal
     dscr: Decimal | None
@@ -105,6 +140,20 @@ def _monthly_emi(principal: Decimal, annual_rate: Decimal, tenor_months: int) ->
     r = annual_rate / Decimal("12")
     factor = (Decimal("1") + r) ** tenor_months
     return principal * r * factor / (factor - Decimal("1"))
+
+
+def _monthly_cash_with_lag(monthly_amount: Decimal, month: int, lag_days: int) -> Decimal:
+    """Compute cash receipt/disbursement in 1-indexed `month` under a `lag_days` accrual lag (30-day month)."""
+    if lag_days == 0:
+        return monthly_amount
+    full_months = lag_days // 30
+    frac_month = Decimal(lag_days % 30) / DAYS_PER_STANDARD_MONTH
+    cash = Decimal("0")
+    if month - full_months >= 1:
+        cash += monthly_amount * (Decimal("1") - frac_month)
+    if month - full_months - 1 >= 1:
+        cash += monthly_amount * frac_month
+    return cash
 
 
 def _npv(cashflows: list[Decimal], monthly_rate: Decimal) -> Decimal:
@@ -152,15 +201,39 @@ def _solve_monthly_irr(cashflows: list[Decimal]) -> Decimal | None:
 
 
 def calculate_financial_feasibility(inp: FinancialFeasibilityInput) -> FinancialFeasibilityResult:
-    """Evaluate EBITDA, EMI, DSCR, payback, NPV, and IRR with exact Decimal math."""
+    """Evaluate Gross/Operating Margin, EBITDA, Working Capital, EMI, DSCR, payback, NPV, and IRR with exact Decimal math."""
     promoter_equity = quantize_money(inp.total_capex * inp.equity_fraction)
     debt_principal = quantize_money(inp.total_capex - promoter_equity)
 
+    raw_direct_cogs = inp.monthly_direct_cogs if inp.monthly_direct_cogs is not None else inp.monthly_opex
+    raw_indirect_opex = inp.monthly_opex - raw_direct_cogs
+    monthly_direct_cogs = quantize_money(raw_direct_cogs)
+    monthly_indirect_opex = quantize_money(raw_indirect_opex)
+
+    monthly_gross_profit = quantize_money(inp.monthly_revenue - raw_direct_cogs)
+    gross_margin_fraction = (
+        quantize_ratio(monthly_gross_profit / inp.monthly_revenue)
+        if inp.monthly_revenue > 0
+        else Decimal("0")
+    )
+
     monthly_ebitda = quantize_money(inp.monthly_revenue - inp.monthly_opex)
+    monthly_operating_profit = monthly_ebitda
     ebitda_margin = (
         quantize_ratio(monthly_ebitda / inp.monthly_revenue)
         if inp.monthly_revenue > 0
         else Decimal("0")
+    )
+    operating_margin_fraction = ebitda_margin
+
+    steady_state_ar_balance = quantize_money(
+        inp.monthly_revenue * Decimal(inp.ar_collection_days) / DAYS_PER_STANDARD_MONTH
+    )
+    steady_state_ap_balance = quantize_money(
+        inp.monthly_opex * Decimal(inp.ap_payment_days) / DAYS_PER_STANDARD_MONTH
+    )
+    monthly_working_capital_requirement = quantize_money(
+        steady_state_ar_balance - steady_state_ap_balance
     )
 
     raw_emi = _monthly_emi(debt_principal, inp.debt_annual_interest_rate, inp.debt_tenor_months)
@@ -174,24 +247,54 @@ def calculate_financial_feasibility(inp: FinancialFeasibilityInput) -> Financial
         else None
     )
 
-    # Monthly effective discount rate: (1 + r_annual)^(1/12) - 1 computed via high-precision power
-    monthly_disc = Decimal(str((1.0 + float(inp.discount_rate_annual)) ** (1.0 / 12.0) - 1.0))
+    # Exact Decimal monthly effective discount rate: exp(ln(1 + r_annual) / 12) - 1
+    if inp.discount_rate_annual > 0:
+        monthly_disc = (
+            ((Decimal("1") + inp.discount_rate_annual).ln() / Decimal("12")).exp()
+            - Decimal("1")
+        )
+    else:
+        monthly_disc = Decimal("0")
 
     # Build monthly cashflows (t=0..horizon)
-    after_tax_ebitda = monthly_ebitda * (Decimal("1") - inp.tax_rate_fraction) if monthly_ebitda > 0 else monthly_ebitda
+    after_tax_ebitda = (
+        monthly_ebitda * (Decimal("1") - inp.tax_rate_fraction)
+        if monthly_ebitda > 0
+        else monthly_ebitda
+    )
+    monthly_tax = (
+        monthly_ebitda * inp.tax_rate_fraction
+        if monthly_ebitda > 0
+        else Decimal("0")
+    )
+    use_wc_lag = inp.ar_collection_days > 0 or inp.ap_payment_days > 0
+
     unlevered_cfs: list[Decimal] = [-inp.total_capex]
     levered_cfs: list[Decimal] = [-promoter_equity]
 
     for month in range(1, inp.project_horizon_months + 1):
         terminal = inp.salvage_value_end if month == inp.project_horizon_months else Decimal("0")
-        unlevered_cfs.append(after_tax_ebitda + terminal)
+        if use_wc_lag:
+            cash_rev = _monthly_cash_with_lag(inp.monthly_revenue, month, inp.ar_collection_days)
+            cash_opex = _monthly_cash_with_lag(inp.monthly_opex, month, inp.ap_payment_days)
+            operating_cf = cash_rev - cash_opex - monthly_tax
+        else:
+            operating_cf = after_tax_ebitda
+        unlevered_cfs.append(operating_cf + terminal)
         debt_outflow = raw_emi if month <= inp.debt_tenor_months else Decimal("0")
-        levered_cfs.append(after_tax_ebitda - debt_outflow + terminal)
+        levered_cfs.append(operating_cf - debt_outflow + terminal)
 
     unlevered_npv = quantize_money(_npv(unlevered_cfs, monthly_disc))
     levered_npv = quantize_money(_npv(levered_cfs, monthly_disc))
     unlevered_irr = _solve_monthly_irr(unlevered_cfs)
     levered_irr = _solve_monthly_irr(levered_cfs)
+
+    warnings: list[str] = []
+    if monthly_working_capital_requirement > 0:
+        warnings.append(
+            f"Working capital funding requirement: AR ({inp.ar_collection_days}d) exceeds AP "
+            f"({inp.ap_payment_days}d) by {monthly_working_capital_requirement} {inp.currency.value}."
+        )
 
     extra_blockers: list[str] = []
     if inp.total_capex > 0:
@@ -211,6 +314,7 @@ def calculate_financial_feasibility(inp: FinancialFeasibilityInput) -> Financial
         evidence_grades=[inp.evidence_grade],
         disclosure_tier=DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
         source_ids=[inp.source_id] if inp.source_id else [],
+        warnings=warnings,
     )
 
     return FinancialFeasibilityResult(
@@ -221,8 +325,17 @@ def calculate_financial_feasibility(inp: FinancialFeasibilityInput) -> Financial
         debt_principal=debt_principal,
         monthly_revenue=quantize_money(inp.monthly_revenue),
         monthly_opex=quantize_money(inp.monthly_opex),
+        monthly_direct_cogs=monthly_direct_cogs,
+        monthly_indirect_opex=monthly_indirect_opex,
+        monthly_gross_profit=monthly_gross_profit,
+        gross_margin_fraction=gross_margin_fraction,
+        monthly_operating_profit=monthly_operating_profit,
+        operating_margin_fraction=operating_margin_fraction,
         monthly_ebitda=monthly_ebitda,
         ebitda_margin_fraction=ebitda_margin,
+        steady_state_ar_balance=steady_state_ar_balance,
+        steady_state_ap_balance=steady_state_ap_balance,
+        monthly_working_capital_requirement=monthly_working_capital_requirement,
         monthly_debt_service_emi=monthly_emi,
         monthly_free_cash_after_debt=monthly_free_cash,
         dscr=dscr,
