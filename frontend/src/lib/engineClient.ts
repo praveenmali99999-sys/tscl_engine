@@ -1,127 +1,401 @@
 /**
- * TypeScript contract & client for TharScale tscl_engine FastAPI v1.
- * Includes a deterministic preview fallback when the FastAPI backend is offline,
- * clearly tagged as client-preview mode.
+ * Authoritative FastAPI v1 HTTP client for TharScale tscl_engine.
+ *
+ * CRITICAL CALCULATION INTEGRITY RULE (WS-03):
+ * - ZERO silent fallback from failed FastAPI calls to local JavaScript math.
+ * - Every API error or network outage throws EngineApiError so the UI renders
+ *   an explicit error state instead of substituting unverified numbers.
+ * - Optional browser-only demo math is exposed ONLY as an explicit opt-in helper
+ *   (`computeUnverifiedLocalDemo`) tagged `UNVERIFIED_E0_LOCAL_JS_DEMO`.
+ * - Optional Bearer token is passed strictly in memory (never persisted or hardcoded)
+ *   and is ONLY attached when non-empty (preserving compatibility with pre-WS-04 CORS).
  */
 
-export type DisclosureMode = "L2_CUSTOMER_AUTHORIZED" | "L4_CONFIDENTIAL_FOUNDER";
+import {
+  ApiHealthResponse,
+  ApiPowerCalculationResult,
+  ApiPricingInputPayload,
+  ApiScenarioComparisonResult,
+  ApiSensitivityMatrixResult,
+  ApiVoiceAIPilotL2Response,
+  ApiVoiceAIPilotL4Response,
+  ComputedScenarioSummary,
+  PowerScenarioForm,
+  VoiceAIScenarioForm,
+  buildPowerCalculationPayload,
+  buildSensitivityRequestPayload,
+  buildVoiceAIPilotPayload,
+} from "./contracts";
 
-export interface VoiceAIScenarioForm {
-  scenarioName: string;
-  currency: "INR" | "USD";
-  monthlyAudioMinutes: number;
-  operatingHoursPerMonth: number;
-  peakToAverageRatio: number;
-  gpuSkuName: string;
-  gpuVramGb: number;
-  gpuTdpWatts: number;
-  streamsPerGpuAtSla: number;
-  modelVramGb: number;
-  kvCacheGbPerStream: number;
-  vramHeadroomFraction: number;
-  targetUtilizationCap: number;
-  gpusPerServer: number;
-  redundancyExtraGpus: number;
-  gpuHourlyRateUsd: number;
-  fxRateUsdToTarget: number;
-  billedHoursPerMonth: number;
-  committedDiscountFraction: number;
-  egressStorageMonthly: number;
-  platformFeeMonthly: number;
-  telecomMonthly: number;
-  opsSupportMonthly: number;
-  targetMarginFraction: number;
-  comparableBaselineMonthly: number;
-  baselineConfirmedInvoice: boolean;
+export const DEFAULT_API_BASE_URL =
+  process.env.NEXT_PUBLIC_TSCL_API_URL || "http://localhost:8000";
+
+export interface FastApiValidationDetail {
+  loc?: Array<string | number>;
+  msg?: string;
+  type?: string;
 }
 
-export interface ComputedScenarioSummary {
-  scenarioName: string;
-  sourceMode: "API_V1_BACKEND" | "CLIENT_PREVIEW_MIRROR";
-  feasible: boolean;
-  infeasibilityReason: string | null;
-  currency: "INR" | "USD";
-  avgStreams: number;
-  peakStreams: number;
-  allocatedActiveGpus: number;
-  totalAllocatedGpus: number;
-  allocatedServers: number;
-  rentalCostMonthly: number;
-  fullDeliveryCostMonthly: number;
-  unitDeliveryCost: number;
-  sellingPriceMonthly: number;
-  sellingUnitPrice: number;
-  grossMarginMonthly: number;
-  achievedMarginPct: number;
-  comparableBaselineMonthly: number;
-  customerSavingsMonthly: number;
-  customerSavingsPct: number;
-  mathGate: "PASSED" | "FAILED";
-  engineeringGate: "UNVERIFIED";
-  commercialGate: "UNVERIFIED";
-  founderApproval: "PENDING";
+export class EngineApiError extends Error {
+  readonly status: number | null;
+  readonly endpoint: string;
+  readonly errorType: string;
+  readonly detail: string;
+  readonly validationErrors: FastApiValidationDetail[];
+  readonly isNetworkError: boolean;
+
+  constructor(params: {
+    status: number | null;
+    endpoint: string;
+    errorType: string;
+    detail: string;
+    validationErrors?: FastApiValidationDetail[];
+    isNetworkError?: boolean;
+  }) {
+    super(`[${params.errorType}] ${params.endpoint}: ${params.detail}`);
+    this.name = "EngineApiError";
+    this.status = params.status;
+    this.endpoint = params.endpoint;
+    this.errorType = params.errorType;
+    this.detail = params.detail;
+    this.validationErrors = params.validationErrors ?? [];
+    this.isNetworkError = Boolean(params.isNetworkError);
+  }
 }
 
-export const INITIAL_E0_FIXTURE: VoiceAIScenarioForm = {
-  scenarioName: "E0-VoiceAI-Pilot-Base",
-  currency: "INR",
-  monthlyAudioMinutes: 600000,
-  operatingHoursPerMonth: 730,
-  peakToAverageRatio: 3.0,
-  gpuSkuName: "E0-GPU-48G-NoMIG",
-  gpuVramGb: 48,
-  gpuTdpWatts: 350,
-  streamsPerGpuAtSla: 20,
-  modelVramGb: 18,
-  kvCacheGbPerStream: 0.25,
-  vramHeadroomFraction: 0.1,
-  targetUtilizationCap: 0.85,
-  gpusPerServer: 4,
-  redundancyExtraGpus: 1,
-  gpuHourlyRateUsd: 1.25,
-  fxRateUsdToTarget: 84,
-  billedHoursPerMonth: 730,
-  committedDiscountFraction: 0.0,
-  egressStorageMonthly: 15000,
-  platformFeeMonthly: 10000,
-  telecomMonthly: 60000,
-  opsSupportMonthly: 80000,
-  targetMarginFraction: 0.25,
-  comparableBaselineMonthly: 1500000,
-  baselineConfirmedInvoice: false,
-};
+export interface ApiClientOptions {
+  apiBaseUrl?: string;
+  bearerToken?: string;
+  fetchImpl?: typeof fetch;
+}
 
-export function computeLocalPreview(f: VoiceAIScenarioForm): ComputedScenarioSummary {
+function normalizeBaseUrl(apiBaseUrl?: string): string {
+  const raw = (apiBaseUrl || DEFAULT_API_BASE_URL).trim();
+  return raw.replace(/\/+$/, "");
+}
+
+function buildHeaders(bearerToken?: string, includeJsonContentType = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers["Content-Type"] = "application/json";
+  }
+  const trimmed = bearerToken?.trim();
+  if (trimmed) {
+    headers["Authorization"] = `Bearer ${trimmed}`;
+  }
+  return headers;
+}
+
+async function requestJson<T>(
+  method: "GET" | "POST",
+  path: string,
+  body: unknown | undefined,
+  options: ApiClientOptions = {}
+): Promise<T> {
+  const baseUrl = normalizeBaseUrl(options.apiBaseUrl);
+  const url = `${baseUrl}${path}`;
+  const fetchFn = options.fetchImpl ?? fetch;
+
+  let resp: Response;
+  try {
+    resp = await fetchFn(url, {
+      method,
+      headers: buildHeaders(options.bearerToken, method === "POST"),
+      body: method === "POST" ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Network request failed";
+    throw new EngineApiError({
+      status: null,
+      endpoint: path,
+      errorType: "NetworkConnectionError",
+      detail: `Could not reach FastAPI backend at ${baseUrl}${path} (${reason}). Authoritative Python calculations are unavailable; no local JS substitution was performed.`,
+      isNetworkError: true,
+    });
+  }
+
+  if (!resp.ok) {
+    let errorType = `HTTP_${resp.status}`;
+    let detail = `FastAPI returned HTTP ${resp.status} ${resp.statusText || ""}`.trim();
+    let validationErrors: FastApiValidationDetail[] = [];
+
+    try {
+      const errBody = await resp.json();
+      if (errBody && typeof errBody === "object") {
+        if (typeof errBody.error_type === "string") {
+          errorType = errBody.error_type;
+        }
+        if (typeof errBody.detail === "string") {
+          detail = errBody.detail;
+        } else if (Array.isArray(errBody.detail)) {
+          errorType = "SchemaValidationError";
+          validationErrors = errBody.detail;
+          detail = errBody.detail
+            .map((item: FastApiValidationDetail) => {
+              const loc = Array.isArray(item.loc) ? item.loc.join(".") : "body";
+              return `${loc}: ${item.msg ?? "invalid value"}`;
+            })
+            .join("; ");
+        }
+      }
+    } catch {
+      // Non-JSON error response; keep status text detail.
+    }
+
+    throw new EngineApiError({
+      status: resp.status,
+      endpoint: path,
+      errorType,
+      detail,
+      validationErrors,
+      isNetworkError: false,
+    });
+  }
+
+  return (await resp.json()) as T;
+}
+
+export async function checkApiHealth(options: ApiClientOptions = {}): Promise<ApiHealthResponse> {
+  return requestJson<ApiHealthResponse>("GET", "/health", undefined, options);
+}
+
+export function normalizeVoiceAIL4Response(
+  form: VoiceAIScenarioForm,
+  data: ApiVoiceAIPilotL4Response
+): ComputedScenarioSummary {
+  const pricing = data.pricing_l4;
+  return {
+    scenarioName: data.scenario_name,
+    sourceMode: "API_V1_PYTHON_ENGINE",
+    endpointUsed: "POST /api/v1/workflows/voice-ai-pilot",
+    disclosureTier: "L4_CONFIDENTIAL_FOUNDER",
+    feasible: Boolean(data.compute_sizing?.feasible),
+    infeasibilityReasons: data.compute_sizing?.infeasibility_reasons ?? [],
+    currency: form.currency,
+    monthlyAudioMinutes: form.monthlyAudioMinutes,
+    avgStreams: Number(data.average_concurrent_streams),
+    peakStreams: Number(data.peak_concurrent_streams),
+    recommendedGpuSku: data.compute_sizing?.sku_name ?? form.gpuSkuName,
+    allocatedActiveGpus: Number(data.compute_sizing?.allocated_active_gpus ?? 0),
+    totalAllocatedGpus: Number(data.compute_sizing?.total_allocated_gpus ?? 0),
+    allocatedServers: Number(data.compute_sizing?.allocated_servers ?? 0),
+    effectiveStreamsPerGpu: Number(data.compute_sizing?.effective_streams_per_gpu ?? 0),
+    usableVramPerGpuGb: Number(data.compute_sizing?.usable_vram_per_gpu_gb ?? 0),
+    rentalCostMonthly:
+      data.rental_economics !== null ? Number(data.rental_economics.total_monthly_rental_cost) : null,
+    fullDeliveryCostMonthly:
+      pricing !== null ? Number(pricing.full_delivery_cost_monthly) : null,
+    unitDeliveryCost: pricing !== null ? Number(pricing.unit_delivery_cost) : null,
+    sellingPriceMonthly: pricing !== null ? Number(pricing.selling_price_monthly) : 0,
+    sellingUnitPrice: pricing !== null ? Number(pricing.selling_unit_price) : 0,
+    grossMarginMonthly: pricing !== null ? Number(pricing.gross_margin_monthly) : null,
+    achievedMarginPct:
+      pricing !== null ? Number(pricing.achieved_gross_margin_fraction) * 100 : null,
+    comparableBaselineMonthly:
+      pricing !== null
+        ? Number(pricing.comparable_baseline_monthly)
+        : form.comparableBaselineMonthly,
+    customerSavingsMonthly: pricing !== null ? Number(pricing.customer_savings_monthly) : 0,
+    customerSavingsPct:
+      pricing !== null ? Number(pricing.customer_savings_fraction) * 100 : 0,
+    baselineIsConfirmedInvoice: form.baselineConfirmedInvoice,
+    costBreakdown: pricing?.cost_breakdown ?? [],
+    powerEconomics: data.power_economics ?? null,
+    productionCommitmentAuthorized: Boolean(data.production_commitment_authorized),
+    capexCommitmentAuthorized: Boolean(data.capex_commitment_authorized),
+    governance: data.governance,
+    audit: data.audit,
+  };
+}
+
+export function normalizeVoiceAIL2Response(
+  form: VoiceAIScenarioForm,
+  data: ApiVoiceAIPilotL2Response
+): ComputedScenarioSummary {
+  const offer = data.customer_offer_l2;
+  return {
+    scenarioName: data.scenario_name,
+    sourceMode: "API_V1_PYTHON_ENGINE",
+    endpointUsed: "POST /api/v1/workflows/voice-ai-pilot/offer-l2",
+    disclosureTier: "L2_CUSTOMER_AUTHORIZED",
+    feasible: Boolean(data.feasible),
+    infeasibilityReasons: data.infeasibility_reasons ?? [],
+    currency: form.currency,
+    monthlyAudioMinutes: form.monthlyAudioMinutes,
+    avgStreams: Number(data.average_concurrent_streams),
+    peakStreams: Number(data.peak_concurrent_streams),
+    recommendedGpuSku: data.recommended_gpu_sku,
+    allocatedActiveGpus: 0,
+    totalAllocatedGpus: Number(data.total_allocated_gpus),
+    allocatedServers: Number(data.allocated_servers),
+    effectiveStreamsPerGpu: null,
+    usableVramPerGpuGb: null,
+    rentalCostMonthly: null,
+    fullDeliveryCostMonthly: null,
+    unitDeliveryCost: null,
+    sellingPriceMonthly: offer !== null ? Number(offer.proposed_monthly_price) : 0,
+    sellingUnitPrice: offer !== null ? Number(offer.proposed_unit_price) : 0,
+    grossMarginMonthly: null,
+    achievedMarginPct: null,
+    comparableBaselineMonthly:
+      offer !== null
+        ? Number(offer.comparable_baseline_monthly)
+        : form.comparableBaselineMonthly,
+    customerSavingsMonthly:
+      offer !== null ? Number(offer.estimated_customer_savings_monthly) : 0,
+    customerSavingsPct:
+      offer !== null ? Number(offer.estimated_customer_savings_fraction) * 100 : 0,
+    baselineIsConfirmedInvoice: Boolean(offer?.baseline_is_confirmed_invoice),
+    costBreakdown: [],
+    powerEconomics: null,
+    productionCommitmentAuthorized: false,
+    capexCommitmentAuthorized: false,
+    governance: data.governance,
+    audit: data.audit,
+  };
+}
+
+export async function runVoiceAIPilotL4(
+  form: VoiceAIScenarioForm,
+  options: ApiClientOptions = {}
+): Promise<{ raw: ApiVoiceAIPilotL4Response; summary: ComputedScenarioSummary }> {
+  const payload = buildVoiceAIPilotPayload(form);
+  const raw = await requestJson<ApiVoiceAIPilotL4Response>(
+    "POST",
+    "/api/v1/workflows/voice-ai-pilot",
+    payload,
+    options
+  );
+  return { raw, summary: normalizeVoiceAIL4Response(form, raw) };
+}
+
+export async function runVoiceAIPilotL2(
+  form: VoiceAIScenarioForm,
+  options: ApiClientOptions = {}
+): Promise<{ raw: ApiVoiceAIPilotL2Response; summary: ComputedScenarioSummary }> {
+  const payload = buildVoiceAIPilotPayload(form);
+  const raw = await requestJson<ApiVoiceAIPilotL2Response>(
+    "POST",
+    "/api/v1/workflows/voice-ai-pilot/offer-l2",
+    payload,
+    options
+  );
+  return { raw, summary: normalizeVoiceAIL2Response(form, raw) };
+}
+
+export async function calculatePowerAndElectricity(
+  form: PowerScenarioForm,
+  options: ApiClientOptions = {}
+): Promise<ApiPowerCalculationResult> {
+  const payload = buildPowerCalculationPayload(form);
+  return requestJson<ApiPowerCalculationResult>(
+    "POST",
+    "/api/v1/power/calculate",
+    payload,
+    options
+  );
+}
+
+export async function compareCommercialScenarios(
+  pricingInputs: ApiPricingInputPayload[],
+  options: ApiClientOptions = {}
+): Promise<ApiScenarioComparisonResult> {
+  return requestJson<ApiScenarioComparisonResult>(
+    "POST",
+    "/api/v1/commercial/scenarios/compare",
+    pricingInputs,
+    options
+  );
+}
+
+export async function runSensitivityMatrix(
+  baseInput: ApiPricingInputPayload,
+  costMultipliers: number[],
+  marginTargets: number[],
+  options: ApiClientOptions = {}
+): Promise<ApiSensitivityMatrixResult> {
+  const payload = buildSensitivityRequestPayload(baseInput, costMultipliers, marginTargets);
+  return requestJson<ApiSensitivityMatrixResult>(
+    "POST",
+    "/api/v1/commercial/scenarios/sensitivity",
+    payload,
+    options
+  );
+}
+
+/**
+ * EXPLICIT OPT-IN ONLY: Browser-side unverified demonstration estimator.
+ * NEVER called automatically on FastAPI failure. Always tagged
+ * `UNVERIFIED_E0_LOCAL_JS_DEMO` with Math Validation = UNVERIFIED.
+ */
+export function computeUnverifiedLocalDemo(
+  f: VoiceAIScenarioForm,
+  disclosureTier: "L2_CUSTOMER_AUTHORIZED" | "L4_CONFIDENTIAL_FOUNDER" = "L4_CONFIDENTIAL_FOUNDER"
+): ComputedScenarioSummary {
   const usableVram = f.gpuVramGb * (1 - f.vramHeadroomFraction);
   const avgStreams = f.monthlyAudioMinutes / (f.operatingHoursPerMonth * 60);
   const peakStreams = Math.ceil(avgStreams * f.peakToAverageRatio);
 
+  const demoAudit = {
+    engine_version: "LOCAL_JS_SANDBOX_UNVERIFIED",
+    module: "frontend.unverified_local_demo",
+    calculated_at_utc: new Date().toISOString(),
+    input_sha256: "UNVERIFIED_LOCAL_JS_NO_BACKEND_DIGEST",
+    lowest_evidence_grade: "E0" as const,
+    disclosure_tier: disclosureTier,
+    source_ids: [],
+    warnings: [
+      "UNVERIFIED DEMONSTRATION (E0 LOCAL JS): Computed in browser sandbox only — NOT authoritative Python tscl_engine output.",
+    ],
+  };
+
   if (f.modelVramGb + f.kvCacheGbPerStream > usableVram) {
     return {
       scenarioName: f.scenarioName,
-      sourceMode: "CLIENT_PREVIEW_MIRROR",
+      sourceMode: "UNVERIFIED_E0_LOCAL_JS_DEMO",
+      endpointUsed: "OPT_IN_LOCAL_JS_SANDBOX",
+      disclosureTier,
       feasible: false,
-      infeasibilityReason: `Model + 1 stream VRAM exceeds usable GPU VRAM (${usableVram.toFixed(1)} GB).`,
+      infeasibilityReasons: [
+        `Model + 1 stream VRAM exceeds usable GPU VRAM (${usableVram.toFixed(1)} GB).`,
+      ],
       currency: f.currency,
+      monthlyAudioMinutes: f.monthlyAudioMinutes,
       avgStreams,
       peakStreams,
+      recommendedGpuSku: f.gpuSkuName,
       allocatedActiveGpus: 0,
       totalAllocatedGpus: 0,
       allocatedServers: 0,
-      rentalCostMonthly: 0,
-      fullDeliveryCostMonthly: 0,
-      unitDeliveryCost: 0,
+      effectiveStreamsPerGpu: 0,
+      usableVramPerGpuGb: usableVram,
+      rentalCostMonthly: null,
+      fullDeliveryCostMonthly: null,
+      unitDeliveryCost: null,
       sellingPriceMonthly: 0,
       sellingUnitPrice: 0,
-      grossMarginMonthly: 0,
-      achievedMarginPct: 0,
+      grossMarginMonthly: null,
+      achievedMarginPct: null,
       comparableBaselineMonthly: f.comparableBaselineMonthly,
       customerSavingsMonthly: 0,
       customerSavingsPct: 0,
-      mathGate: "FAILED",
-      engineeringGate: "UNVERIFIED",
-      commercialGate: "UNVERIFIED",
-      founderApproval: "PENDING",
+      baselineIsConfirmedInvoice: f.baselineConfirmedInvoice,
+      costBreakdown: [],
+      powerEconomics: null,
+      productionCommitmentAuthorized: false,
+      capexCommitmentAuthorized: false,
+      governance: {
+        mathematical_validation: "UNVERIFIED",
+        engineering_validation: "UNVERIFIED",
+        commercial_validation: "UNVERIFIED",
+        founder_approval: "PENDING",
+        release_blocked: true,
+        blocking_reasons: [
+          "UNVERIFIED DEMONSTRATION (E0 LOCAL JS): Authoritative Python FastAPI verification required.",
+        ],
+      },
+      audit: demoAudit,
     };
   }
 
@@ -130,167 +404,92 @@ export function computeLocalPreview(f: VoiceAIScenarioForm): ComputedScenarioSum
     const vramCapStreams = Math.floor((usableVram - f.modelVramGb) / f.kvCacheGbPerStream);
     effStreamsPerGpu = Math.min(effStreamsPerGpu, vramCapStreams);
   }
-
-  const allocatedActiveGpus = Math.ceil(peakStreams / effStreamsPerGpu);
+  const allocatedActiveGpus = Math.ceil(peakStreams / Math.max(effStreamsPerGpu, 0.0001));
   const totalAllocatedGpus = allocatedActiveGpus + f.redundancyExtraGpus;
   const allocatedServers = Math.ceil(totalAllocatedGpus / f.gpusPerServer);
 
-  const fx = f.currency === "USD" ? 1 : f.fxRateUsdToTarget;
-  const netHourlyTarget = f.gpuHourlyRateUsd * (1 - f.committedDiscountFraction) * fx;
+  const fx = f.rateCurrency === f.currency ? 1 : f.fxRateToTarget;
+  const netHourlyTarget = f.gpuHourlyRate * (1 - f.committedDiscountFraction) * fx;
   const rentalCostMonthly =
     totalAllocatedGpus * f.billedHoursPerMonth * netHourlyTarget +
     f.egressStorageMonthly +
     f.platformFeeMonthly;
 
-  const fullDeliveryCostMonthly = rentalCostMonthly + f.telecomMonthly + f.opsSupportMonthly;
+  let estPowerCost = 0;
+  if (!f.rentalIncludesPower) {
+    const gpuKw = (totalAllocatedGpus * f.gpuTdpWatts * f.gpuLoadFactor) / 1000;
+    const hostKw = (allocatedServers * f.hostOverheadWattsPerServer) / 1000;
+    const itKw = gpuKw + hostKw + f.networkAndStorageKw;
+    const deltaT = Math.max(0, f.ambientTempC - f.referenceTempC);
+    const effPue = f.basePue + deltaT * f.pueTempSlopePerC;
+    const facilityKwh = itKw * effPue * f.operatingHoursPerMonth;
+    const netTariff = f.tariffComponents.reduce(
+      (sum, c) => sum + c.ratePerKwh * (1 - c.waiverFraction),
+      0
+    );
+    estPowerCost = facilityKwh * netTariff;
+  }
+
+  const fullDeliveryCostMonthly =
+    rentalCostMonthly + estPowerCost + f.telecomMonthly + f.opsSupportMonthly;
   const unitDeliveryCost = fullDeliveryCostMonthly / f.monthlyAudioMinutes;
 
   const margin = Math.min(0.95, Math.max(0, f.targetMarginFraction));
   const sellingPriceMonthly = fullDeliveryCostMonthly / (1 - margin);
   const sellingUnitPrice = sellingPriceMonthly / f.monthlyAudioMinutes;
   const grossMarginMonthly = sellingPriceMonthly - fullDeliveryCostMonthly;
-  const achievedMarginPct = sellingPriceMonthly > 0 ? (grossMarginMonthly / sellingPriceMonthly) * 100 : 0;
-
+  const achievedMarginPct =
+    sellingPriceMonthly > 0 ? (grossMarginMonthly / sellingPriceMonthly) * 100 : 0;
   const customerSavingsMonthly = f.comparableBaselineMonthly - sellingPriceMonthly;
   const customerSavingsPct =
     f.comparableBaselineMonthly > 0
       ? (customerSavingsMonthly / f.comparableBaselineMonthly) * 100
       : 0;
 
+  const isL4 = disclosureTier === "L4_CONFIDENTIAL_FOUNDER";
+
   return {
     scenarioName: f.scenarioName,
-    sourceMode: "CLIENT_PREVIEW_MIRROR",
+    sourceMode: "UNVERIFIED_E0_LOCAL_JS_DEMO",
+    endpointUsed: "OPT_IN_LOCAL_JS_SANDBOX",
+    disclosureTier,
     feasible: true,
-    infeasibilityReason: null,
+    infeasibilityReasons: [],
     currency: f.currency,
+    monthlyAudioMinutes: f.monthlyAudioMinutes,
     avgStreams,
     peakStreams,
+    recommendedGpuSku: f.gpuSkuName,
     allocatedActiveGpus,
     totalAllocatedGpus,
     allocatedServers,
-    rentalCostMonthly,
-    fullDeliveryCostMonthly,
-    unitDeliveryCost,
+    effectiveStreamsPerGpu: effStreamsPerGpu,
+    usableVramPerGpuGb: usableVram,
+    rentalCostMonthly: isL4 ? rentalCostMonthly : null,
+    fullDeliveryCostMonthly: isL4 ? fullDeliveryCostMonthly : null,
+    unitDeliveryCost: isL4 ? unitDeliveryCost : null,
     sellingPriceMonthly,
     sellingUnitPrice,
-    grossMarginMonthly,
-    achievedMarginPct,
+    grossMarginMonthly: isL4 ? grossMarginMonthly : null,
+    achievedMarginPct: isL4 ? achievedMarginPct : null,
     comparableBaselineMonthly: f.comparableBaselineMonthly,
     customerSavingsMonthly,
     customerSavingsPct,
-    mathGate: "PASSED",
-    engineeringGate: "UNVERIFIED",
-    commercialGate: "UNVERIFIED",
-    founderApproval: "PENDING",
-  };
-}
-
-export async function runViaBackendOrFallback(
-  f: VoiceAIScenarioForm
-): Promise<ComputedScenarioSummary> {
-  const apiBase = process.env.NEXT_PUBLIC_TSCL_API_URL || "http://localhost:8000";
-  const payload = {
-    scenario_name: f.scenarioName,
-    currency: f.currency,
-    deployment_model: "THIRD_PARTY_RENTAL",
-    monthly_audio_minutes: String(f.monthlyAudioMinutes),
-    operating_hours_per_month: String(f.operatingHoursPerMonth),
-    peak_to_average_ratio: String(f.peakToAverageRatio),
-    demand_evidence_grade: "E0",
-    candidate_gpu: {
-      sku_name: f.gpuSkuName,
-      architecture: "Editable-Spec",
-      vram_gb: String(f.gpuVramGb),
-      memory_bandwidth_gbps: "864",
-      tdp_watts: String(f.gpuTdpWatts),
-      supported_precisions: ["FP16", "BF16", "FP8", "INT8"],
-      supports_mig: false,
-      evidence_grade: "E0",
+    baselineIsConfirmedInvoice: f.baselineConfirmedInvoice,
+    costBreakdown: [],
+    powerEconomics: null,
+    productionCommitmentAuthorized: false,
+    capexCommitmentAuthorized: false,
+    governance: {
+      mathematical_validation: "UNVERIFIED",
+      engineering_validation: "UNVERIFIED",
+      commercial_validation: "UNVERIFIED",
+      founder_approval: "PENDING",
+      release_blocked: true,
+      blocking_reasons: [
+        "UNVERIFIED DEMONSTRATION (E0 LOCAL JS): Run against live Python FastAPI /api/v1 for authoritative validation.",
+      ],
     },
-    required_precision: "FP8",
-    streams_per_gpu_at_sla: String(f.streamsPerGpuAtSla),
-    model_vram_footprint_gb: String(f.modelVramGb),
-    kv_cache_gb_per_stream: String(f.kvCacheGbPerStream),
-    vram_safety_headroom_fraction: String(f.vramHeadroomFraction),
-    target_utilization_cap: String(f.targetUtilizationCap),
-    gpus_per_server: f.gpusPerServer,
-    redundancy_extra_gpus: f.redundancyExtraGpus,
-    workload_evidence_grade: "E0",
-    provider_label: "Editable-Cloud-Provider",
-    gpu_hourly_rate: String(f.gpuHourlyRateUsd),
-    rate_currency: "USD",
-    fx_rate_to_target: f.currency === "USD" ? "1" : String(f.fxRateUsdToTarget),
-    billed_hours_per_month: String(f.billedHoursPerMonth),
-    committed_discount_fraction: String(f.committedDiscountFraction),
-    egress_and_storage_monthly: String(f.egressStorageMonthly),
-    platform_fee_monthly: String(f.platformFeeMonthly),
-    rental_includes_power: true,
-    rental_evidence_grade: "E0",
-    additional_cost_items: [
-      {
-        cost_id: "telecom_sip",
-        category: "BANDWIDTH_TELECOM",
-        description: "Telecom & SIP",
-        monthly_amount: String(f.telecomMonthly),
-        includes_power: false,
-        evidence_grade: "E0",
-      },
-      {
-        cost_id: "ops_sre",
-        category: "OPERATIONS_SUPPORT",
-        description: "Ops & Engineering",
-        monthly_amount: String(f.opsSupportMonthly),
-        includes_power: false,
-        evidence_grade: "E0",
-      },
-    ],
-    target_margin_fraction: String(f.targetMarginFraction),
-    customer_baseline: {
-      currency: f.currency,
-      projected_equivalent_monthly: String(f.comparableBaselineMonthly),
-      baseline_is_confirmed_invoice: f.baselineConfirmedInvoice,
-      evidence_grade: "E0",
-    },
+    audit: demoAudit,
   };
-
-  try {
-    const resp = await fetch(`${apiBase}/api/v1/workflows/voice-ai-pilot`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!resp.ok) {
-      return computeLocalPreview(f);
-    }
-    const data = await resp.json();
-    const p = data.pricing_l4;
-    return {
-      scenarioName: data.scenario_name,
-      sourceMode: "API_V1_BACKEND",
-      feasible: Boolean(data.compute_sizing?.feasible),
-      infeasibilityReason: data.compute_sizing?.infeasibility_reasons?.[0] ?? null,
-      currency: f.currency,
-      avgStreams: Number(data.average_concurrent_streams),
-      peakStreams: Number(data.peak_concurrent_streams),
-      allocatedActiveGpus: Number(data.compute_sizing?.allocated_active_gpus ?? 0),
-      totalAllocatedGpus: Number(data.compute_sizing?.total_allocated_gpus ?? 0),
-      allocatedServers: Number(data.compute_sizing?.allocated_servers ?? 0),
-      rentalCostMonthly: Number(data.rental_economics?.total_monthly_rental_cost ?? 0),
-      fullDeliveryCostMonthly: Number(p?.full_delivery_cost_monthly ?? 0),
-      unitDeliveryCost: Number(p?.unit_delivery_cost ?? 0),
-      sellingPriceMonthly: Number(p?.selling_price_monthly ?? 0),
-      sellingUnitPrice: Number(p?.selling_unit_price ?? 0),
-      grossMarginMonthly: Number(p?.gross_margin_monthly ?? 0),
-      achievedMarginPct: Number(p?.achieved_gross_margin_fraction ?? 0) * 100,
-      comparableBaselineMonthly: Number(p?.comparable_baseline_monthly ?? f.comparableBaselineMonthly),
-      customerSavingsMonthly: Number(p?.customer_savings_monthly ?? 0),
-      customerSavingsPct: Number(p?.customer_savings_fraction ?? 0) * 100,
-      mathGate: data.governance?.mathematical_validation === "PASSED" ? "PASSED" : "FAILED",
-      engineeringGate: "UNVERIFIED",
-      commercialGate: "UNVERIFIED",
-      founderApproval: "PENDING",
-    };
-  } catch {
-    return computeLocalPreview(f);
-  }
 }

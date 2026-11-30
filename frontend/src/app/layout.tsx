@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { DecisionLabProvider } from "@/components/DecisionLabContext";
+import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "TharScale Engineering Dashboard (Private Prototype)",
+  title: "TharScale Decision Lab · Private Engineering & Commercial Workbench",
   description:
-    "Variable-driven compute economics, Voice AI pilot sizing, and L2/L4 commercial analysis powered by tscl_engine.",
+    "Private-stage TharScale Decision Lab integrated with validated tscl_engine FastAPI v1 contracts for Voice AI pilot sizing, thermal PUE/WUE power analysis, scenario comparison, and sensitivity stress-testing.",
 };
 
 export default function RootLayout({
@@ -14,7 +16,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <DecisionLabProvider>
+          <AppShell>{children}</AppShell>
+        </DecisionLabProvider>
+      </body>
     </html>
   );
 }
