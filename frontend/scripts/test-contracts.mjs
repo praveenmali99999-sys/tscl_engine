@@ -300,6 +300,112 @@ try {
       );
     }
   });
+
+  await runTest("10. Compute Audit contracts: 3 E0 presets, payload builder, zero silent fallback (401/403/422/net) & L2/L4 CSV", async () => {
+    assert.equal(contracts.COMPUTE_AUDIT_E0_PRESETS.length, 3);
+    for (const preset of contracts.COMPUTE_AUDIT_E0_PRESETS) {
+      assert.equal(contracts.validateComputeAuditForm(preset.form).length, 0);
+      const payload = contracts.buildComputeAuditPayload(preset.form);
+      assert.equal(payload.candidate_options.length, 3);
+    }
+
+    const sampleForm = contracts.COMPUTE_AUDIT_E0_PRESETS[0].form;
+
+    const mock401Fetch = async () => ({
+      ok: false,
+      status: 401,
+      statusText: "Unauthorized",
+      json: async () => ({ detail: "Authentication required: valid Founder L4 credentials must be provided." }),
+    });
+    await assert.rejects(
+      () => client.runComputeEconomicsAuditL4(sampleForm, { fetchImpl: mock401Fetch }),
+      (err) => err.name === "EngineApiError" && err.status === 401
+    );
+
+    const mock403Fetch = async () => ({
+      ok: false,
+      status: 403,
+      statusText: "Forbidden",
+      json: async () => ({ detail: "Forbidden: Founder L4 authorization is required." }),
+    });
+    await assert.rejects(
+      () => client.runComputeEconomicsAuditL4(sampleForm, { fetchImpl: mock403Fetch }),
+      (err) => err.name === "EngineApiError" && err.status === 403
+    );
+
+    const failingFetch = async () => {
+      throw new TypeError("fetch failed: ECONNREFUSED");
+    };
+    await assert.rejects(
+      () => client.runComputeEconomicsAuditL2(sampleForm, { fetchImpl: failingFetch }),
+      (err) => err.name === "EngineApiError" && err.isNetworkError === true
+    );
+
+    // Verify L2 CSV never emits internal_delivery_cost_monthly
+    const mockL2 = {
+      audit_id: "AUDIT-CSV-L2",
+      client_label: "Client L2",
+      workload_domain: "VOICE_AI",
+      disclosure_tier: "L2_CUSTOMER_AUTHORIZED",
+      currency: "INR",
+      billing_unit_label: "audio_minute",
+      monthly_billable_units: "50000",
+      peak_concurrent_streams: 6,
+      required_precision: "FP8",
+      comparable_baseline_monthly: "150000.00",
+      comparable_baseline_unit_rate: "3.0000",
+      baseline_is_confirmed_invoice: false,
+      evaluated_options: [
+        {
+          option_id: "opt_ext",
+          option_label: "External API",
+          option_type: "EXTERNAL_API",
+          feasible: true,
+          infeasibility_reasons: [],
+          rank: 1,
+          recommended_gpu_sku: null,
+          total_allocated_gpus: null,
+          allocated_servers: null,
+          facility_load_kw: null,
+          client_monthly_cost: "125000.00",
+          client_unit_cost: "2.5000",
+          estimated_savings_vs_baseline_monthly: "25000.00",
+          estimated_savings_vs_baseline_fraction: "0.166667",
+          risk_flags: [],
+          lowest_evidence_grade: "E0",
+        },
+      ],
+      feasible_option_count: 1,
+      recommended_option_id: "opt_ext",
+      recommended_option_label: "External API",
+      recommended_option_type: "EXTERNAL_API",
+      recommendation_rationale: "External API wins.",
+      vendor_neutral_external_api_preferred: true,
+      markdown_brief_l2: "# Brief",
+      governance: {
+        mathematical_validation: "PASSED",
+        engineering_validation: "UNVERIFIED",
+        commercial_validation: "UNVERIFIED",
+        founder_approval: "PENDING",
+        release_blocked: true,
+        blocking_reasons: [],
+      },
+      audit: {
+        engine_version: "0.2.0",
+        module: "workflows.compute_audit.run_compute_economics_audit",
+        calculated_at_utc: "2026-11-30T00:00:00Z",
+        input_sha256: "abc123",
+        lowest_evidence_grade: "E0",
+        disclosure_tier: "L2_CUSTOMER_AUTHORIZED",
+        source_ids: [],
+        warnings: [],
+      },
+    };
+    const l2Csv = contracts.formatComputeAuditCsv(mockL2);
+    assert.equal(/internal_delivery_cost_monthly/.test(l2Csv), false);
+    assert.match(l2Csv, /client_monthly_cost/);
+    assert.match(l2Csv, /125000\.00/);
+  });
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });
 }

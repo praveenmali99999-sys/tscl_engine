@@ -1090,3 +1090,773 @@ export function buildAuditExportBundle(params: {
     power_result: params.powerResult ?? null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// TSCL-DEV-010: AI Compute Economics Audit Contracts, Presets & Builders
+// ---------------------------------------------------------------------------
+
+export type WorkloadDomain =
+  | "VOICE_AI"
+  | "ENTERPRISE_LLM"
+  | "RAG_DOCUMENT_INTELLIGENCE"
+  | "COMPUTER_VISION"
+  | "CUSTOM";
+
+export type AuditOptionType = "EXTERNAL_API" | "THIRD_PARTY_GPU_RENTAL" | "COLOCATION_POD";
+export type RedundancyMode = "NONE" | "GPU_N_PLUS_K" | "NODE_N_PLUS_1";
+
+export interface AuditCandidateForm {
+  optionId: string;
+  optionLabel: string;
+  optionType: AuditOptionType;
+  providerLabel: string;
+  evidenceGrade: EvidenceGrade;
+  riskNote: string;
+
+  // EXTERNAL_API fields
+  apiUnitRate: number;
+  apiFixedMonthlyFee: number;
+
+  // GPU / Colocation fields
+  gpuSkuName: string;
+  gpuArchitecture: string;
+  gpuVramGb: number;
+  gpuBandwidthGbps: number;
+  gpuTdpWatts: number;
+  supportsMig: boolean;
+  streamsPerGpuAtSla: number;
+  modelVramFootprintGb: number;
+  kvCacheGbPerStream: number;
+  vramSafetyHeadroomFraction: number;
+  targetUtilizationCap: number;
+  gpusPerServer: number;
+  redundancyMode: RedundancyMode;
+  redundancyExtraGpus: number;
+  allowTensorParallel: boolean;
+
+  gpuHourlyRate: number;
+  rateCurrency: CurrencyCode;
+  fxRateToTarget: number;
+  billedHoursPerMonth: number;
+  committedDiscountFraction: number;
+  availabilityFraction: number;
+  occupancyFraction: number;
+  egressAndStorageMonthly: number;
+  platformFeeMonthly: number;
+  rentalIncludesPower: boolean;
+  additionalOpsMonthly: number;
+
+  // Optional separate metered power (used only when rentalIncludesPower === false)
+  powerSiteLabel: string;
+  powerBasePue: number;
+  powerAmbientTempC: number;
+  powerReferenceTempC: number;
+  powerPueSlopePerC: number;
+  powerNetTariffPerKwh: number;
+}
+
+export interface ComputeAuditForm {
+  auditId: string;
+  clientLabel: string;
+  workloadDomain: WorkloadDomain;
+  currency: CurrencyCode;
+  billingUnitLabel: string;
+  monthlyBillableUnits: number;
+  peakConcurrentStreams: number;
+  requiredPrecision: PrecisionFormat;
+  comparableBaselineMonthly: number;
+  baselineConfirmedInvoice: boolean;
+  baselineEvidenceGrade: EvidenceGrade;
+  demandEvidenceGrade: EvidenceGrade;
+  tsclTargetMarginFraction: number;
+  candidateOptions: AuditCandidateForm[];
+}
+
+export interface ApiAuditOptionEvaluationL2 {
+  option_id: string;
+  option_label: string;
+  option_type: AuditOptionType;
+  feasible: boolean;
+  infeasibility_reasons: string[];
+  rank: number | null;
+  recommended_gpu_sku: string | null;
+  total_allocated_gpus: number | null;
+  allocated_servers: number | null;
+  facility_load_kw: string | null;
+  client_monthly_cost: string | null;
+  client_unit_cost: string | null;
+  estimated_savings_vs_baseline_monthly: string | null;
+  estimated_savings_vs_baseline_fraction: string | null;
+  risk_flags: string[];
+  lowest_evidence_grade: EvidenceGrade;
+}
+
+export interface ApiAuditOptionEvaluationL4 {
+  option_id: string;
+  option_label: string;
+  option_type: AuditOptionType;
+  provider_label: string;
+  feasible: boolean;
+  infeasibility_reasons: string[];
+  rank: number | null;
+  compute_sizing: ApiVoiceAIPilotL4Response["compute_sizing"] | null;
+  rental_economics: ApiVoiceAIPilotL4Response["rental_economics"] | null;
+  power_economics: ApiPowerCalculationResult | null;
+  pricing_l4: ApiPricingResult | null;
+  customer_offer_l2: ApiCustomerOfferProjection | null;
+  internal_delivery_cost_monthly: string | null;
+  proposed_client_monthly_cost: string | null;
+  cost_per_delivered_unit: string | null;
+  estimated_savings_vs_baseline_monthly: string | null;
+  estimated_savings_vs_baseline_fraction: string | null;
+  risk_flags: string[];
+  lowest_evidence_grade: EvidenceGrade;
+}
+
+export interface ApiComputeAuditL2Response {
+  audit_id: string;
+  client_label: string;
+  workload_domain: WorkloadDomain;
+  disclosure_tier: "L2_CUSTOMER_AUTHORIZED";
+  currency: CurrencyCode;
+  billing_unit_label: string;
+  monthly_billable_units: string;
+  peak_concurrent_streams: number;
+  required_precision: PrecisionFormat;
+  comparable_baseline_monthly: string;
+  comparable_baseline_unit_rate: string;
+  baseline_is_confirmed_invoice: boolean;
+  evaluated_options: ApiAuditOptionEvaluationL2[];
+  feasible_option_count: number;
+  recommended_option_id: string | null;
+  recommended_option_label: string | null;
+  recommended_option_type: AuditOptionType | null;
+  recommendation_rationale: string;
+  vendor_neutral_external_api_preferred: boolean;
+  markdown_brief_l2: string;
+  governance: ApiValidationGateStatus;
+  audit: ApiAuditRecord;
+}
+
+export interface ApiComputeAuditL4Response {
+  audit_id: string;
+  client_label: string;
+  workload_domain: WorkloadDomain;
+  disclosure_tier: "L4_CONFIDENTIAL_FOUNDER";
+  currency: CurrencyCode;
+  billing_unit_label: string;
+  monthly_billable_units: string;
+  peak_concurrent_streams: number;
+  required_precision: PrecisionFormat;
+  comparable_baseline_monthly: string;
+  comparable_baseline_unit_rate: string;
+  baseline_is_confirmed_invoice: boolean;
+  tscl_target_margin_fraction: string;
+  evaluated_options: ApiAuditOptionEvaluationL4[];
+  feasible_option_count: number;
+  recommended_option_id: string | null;
+  recommended_option_label: string | null;
+  recommended_option_type: AuditOptionType | null;
+  recommendation_rationale: string;
+  vendor_neutral_external_api_preferred: boolean;
+  markdown_brief_l2: string;
+  production_commitment_authorized: boolean;
+  capex_commitment_authorized: boolean;
+  governance: ApiValidationGateStatus;
+  audit: ApiAuditRecord;
+}
+
+export interface ComputeAuditPreset {
+  id: string;
+  label: string;
+  description: string;
+  form: ComputeAuditForm;
+}
+
+function makeDefaultOption(patch: Partial<AuditCandidateForm>): AuditCandidateForm {
+  return {
+    optionId: "opt_custom",
+    optionLabel: "Candidate Option",
+    optionType: "THIRD_PARTY_GPU_RENTAL",
+    providerLabel: "E0-Synthetic-Provider",
+    evidenceGrade: "E0",
+    riskNote: "",
+    apiUnitRate: 2.5,
+    apiFixedMonthlyFee: 0,
+    gpuSkuName: "E0-GPU-48G-NoMIG",
+    gpuArchitecture: "Synthetic-Ada",
+    gpuVramGb: 48,
+    gpuBandwidthGbps: 864,
+    gpuTdpWatts: 350,
+    supportsMig: false,
+    streamsPerGpuAtSla: 20,
+    modelVramFootprintGb: 18,
+    kvCacheGbPerStream: 0.25,
+    vramSafetyHeadroomFraction: 0.1,
+    targetUtilizationCap: 0.85,
+    gpusPerServer: 4,
+    redundancyMode: "GPU_N_PLUS_K",
+    redundancyExtraGpus: 1,
+    allowTensorParallel: false,
+    gpuHourlyRate: 1.25,
+    rateCurrency: "USD",
+    fxRateToTarget: 84,
+    billedHoursPerMonth: 730,
+    committedDiscountFraction: 0,
+    availabilityFraction: 1,
+    occupancyFraction: 1,
+    egressAndStorageMonthly: 15000,
+    platformFeeMonthly: 10000,
+    rentalIncludesPower: true,
+    additionalOpsMonthly: 140000,
+    powerSiteLabel: "E0-Candidate-Colo-Site",
+    powerBasePue: 1.25,
+    powerAmbientTempC: 40,
+    powerReferenceTempC: 35,
+    powerPueSlopePerC: 0.012,
+    powerNetTariffPerKwh: 5.5,
+    ...patch,
+  };
+}
+
+export const COMPUTE_AUDIT_E0_PRESETS: ComputeAuditPreset[] = [
+  {
+    id: "wl01_voice_ai",
+    label: "WL-01 Voice AI E0",
+    description:
+      "High-volume Voice AI (600k audio min/mo, 42 peak streams): Dedicated 48GB GPU Cloud Pod beats External API.",
+    form: {
+      auditId: "AUDIT-E0-WL01-VOICE",
+      clientLabel: "E0 Enterprise Voice AI Prospect",
+      workloadDomain: "VOICE_AI",
+      currency: "INR",
+      billingUnitLabel: "audio_minute",
+      monthlyBillableUnits: 600000,
+      peakConcurrentStreams: 42,
+      requiredPrecision: "FP8",
+      comparableBaselineMonthly: 1500000,
+      baselineConfirmedInvoice: false,
+      baselineEvidenceGrade: "E0",
+      demandEvidenceGrade: "E0",
+      tsclTargetMarginFraction: 0.25,
+      candidateOptions: [
+        makeDefaultOption({
+          optionId: "opt_ext_api",
+          optionLabel: "External Managed Voice API",
+          optionType: "EXTERNAL_API",
+          providerLabel: "E0-External-Voice-API",
+          apiUnitRate: 2.5,
+          apiFixedMonthlyFee: 0,
+          additionalOpsMonthly: 0,
+          riskNote: "Cross-border audio transit & per-minute API rate variability.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_gpu_rental_48g",
+          optionLabel: "Dedicated 48GB GPU Cloud Pod (N+1)",
+          optionType: "THIRD_PARTY_GPU_RENTAL",
+          providerLabel: "E0-Cloud-GPU-Provider-A",
+          gpuSkuName: "E0-GPU-48G-NoMIG",
+          gpuArchitecture: "Synthetic-Ada",
+          gpuVramGb: 48,
+          gpuTdpWatts: 350,
+          streamsPerGpuAtSla: 20,
+          modelVramFootprintGb: 18,
+          kvCacheGbPerStream: 0.25,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 1.25,
+          rateCurrency: "USD",
+          fxRateToTarget: 84,
+          egressAndStorageMonthly: 15000,
+          platformFeeMonthly: 10000,
+          rentalIncludesPower: true,
+          additionalOpsMonthly: 140000,
+          riskNote: "Requires E4 latency/jitter load test at 42 concurrent streams.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_colo_141g_mig",
+          optionLabel: "High-VRAM 141GB Colocation Pod (Metered Power)",
+          optionType: "COLOCATION_POD",
+          providerLabel: "E0-Colo-Partner-B",
+          gpuSkuName: "E0-GPU-141G-MIG",
+          gpuArchitecture: "Synthetic-Hopper",
+          gpuVramGb: 141,
+          gpuBandwidthGbps: 4800,
+          gpuTdpWatts: 700,
+          supportsMig: true,
+          streamsPerGpuAtSla: 55,
+          modelVramFootprintGb: 18,
+          kvCacheGbPerStream: 0.25,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 3.6,
+          rateCurrency: "USD",
+          fxRateToTarget: 84,
+          committedDiscountFraction: 0.1,
+          egressAndStorageMonthly: 20000,
+          platformFeeMonthly: 15000,
+          rentalIncludesPower: false,
+          additionalOpsMonthly: 95000,
+          powerSiteLabel: "E0-Neutral-Colo-Facility",
+          powerBasePue: 1.28,
+          powerAmbientTempC: 42,
+          powerReferenceTempC: 35,
+          powerPueSlopePerC: 0.012,
+          powerNetTariffPerKwh: 6.2,
+          riskNote: "Metered electricity subject to seasonal ambient PUE derating.",
+        }),
+      ],
+    },
+  },
+  {
+    id: "wl02_llm_70b",
+    label: "WL-02 Enterprise 70B LLM E0",
+    description:
+      "70B LLM inference (4,000M tokens/mo, 16 peak streams): 48GB GPU without tensor parallel is screened INFEASIBLE; 141GB pod wins.",
+    form: {
+      auditId: "AUDIT-E0-WL02-LLM70B",
+      clientLabel: "E0 Enterprise 70B LLM Knowledge Assistant",
+      workloadDomain: "ENTERPRISE_LLM",
+      currency: "USD",
+      billingUnitLabel: "1M_tokens",
+      monthlyBillableUnits: 4000,
+      peakConcurrentStreams: 16,
+      requiredPrecision: "FP8",
+      comparableBaselineMonthly: 12000,
+      baselineConfirmedInvoice: false,
+      baselineEvidenceGrade: "E0",
+      demandEvidenceGrade: "E0",
+      tsclTargetMarginFraction: 0.25,
+      candidateOptions: [
+        makeDefaultOption({
+          optionId: "opt_ext_llm_api",
+          optionLabel: "External Frontier LLM API",
+          optionType: "EXTERNAL_API",
+          providerLabel: "E0-External-LLM-Vendor",
+          apiUnitRate: 2.75,
+          apiFixedMonthlyFee: 0,
+          additionalOpsMonthly: 0,
+          riskNote: "Zero-data-retention enterprise contract required for internal documents.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_48g_no_tp",
+          optionLabel: "48GB GPU Pod (No Tensor Parallel — VRAM Test)",
+          optionType: "THIRD_PARTY_GPU_RENTAL",
+          providerLabel: "E0-Cloud-GPU-48G",
+          gpuSkuName: "E0-GPU-48G-NoMIG",
+          gpuArchitecture: "Synthetic-Ada",
+          gpuVramGb: 48,
+          gpuTdpWatts: 350,
+          streamsPerGpuAtSla: 8,
+          modelVramFootprintGb: 70,
+          kvCacheGbPerStream: 1.5,
+          allowTensorParallel: false,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 1.25,
+          rateCurrency: "USD",
+          fxRateToTarget: 1,
+          egressAndStorageMonthly: 200,
+          platformFeeMonthly: 150,
+          rentalIncludesPower: true,
+          additionalOpsMonthly: 600,
+          riskNote: "Expected to fail VRAM feasibility without multi-GPU tensor parallelism.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_141g_pod",
+          optionLabel: "141GB High-VRAM GPU Pod (N+1)",
+          optionType: "THIRD_PARTY_GPU_RENTAL",
+          providerLabel: "E0-Cloud-GPU-141G",
+          gpuSkuName: "E0-GPU-141G-MIG",
+          gpuArchitecture: "Synthetic-Hopper",
+          gpuVramGb: 141,
+          gpuBandwidthGbps: 4800,
+          gpuTdpWatts: 700,
+          supportsMig: true,
+          streamsPerGpuAtSla: 12,
+          modelVramFootprintGb: 70,
+          kvCacheGbPerStream: 1.5,
+          allowTensorParallel: false,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 2.8,
+          rateCurrency: "USD",
+          fxRateToTarget: 1,
+          egressAndStorageMonthly: 250,
+          platformFeeMonthly: 200,
+          rentalIncludesPower: true,
+          additionalOpsMonthly: 500,
+          riskNote: "Verify TTFT and tokens/sec SLA on E4 benchmark before migration.",
+        }),
+      ],
+    },
+  },
+  {
+    id: "low_volume_ext_api_wins",
+    label: "Low-Volume External API Wins E0",
+    description:
+      "Vendor-neutrality proof (50k audio min/mo, 6 peak streams): Staying on External API is strictly cheaper than dedicated GPUs.",
+    form: {
+      auditId: "AUDIT-E0-LOWVOL-EXTAPI",
+      clientLabel: "E0 Early-Stage Voice Pilot (Low Volume)",
+      workloadDomain: "VOICE_AI",
+      currency: "INR",
+      billingUnitLabel: "audio_minute",
+      monthlyBillableUnits: 50000,
+      peakConcurrentStreams: 6,
+      requiredPrecision: "FP8",
+      comparableBaselineMonthly: 150000,
+      baselineConfirmedInvoice: false,
+      baselineEvidenceGrade: "E0",
+      demandEvidenceGrade: "E0",
+      tsclTargetMarginFraction: 0.25,
+      candidateOptions: [
+        makeDefaultOption({
+          optionId: "opt_ext_api_low",
+          optionLabel: "External Managed API (Pay-Per-Use)",
+          optionType: "EXTERNAL_API",
+          providerLabel: "E0-External-API-PayGo",
+          apiUnitRate: 2.5,
+          apiFixedMonthlyFee: 0,
+          additionalOpsMonthly: 0,
+          riskNote: "Ideal for low/bursty pilot volume; zero fixed GPU commitment.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_gpu_rental_low",
+          optionLabel: "Dedicated 48GB GPU Cloud Pod (N+1)",
+          optionType: "THIRD_PARTY_GPU_RENTAL",
+          providerLabel: "E0-Cloud-GPU-Provider-A",
+          gpuSkuName: "E0-GPU-48G-NoMIG",
+          gpuArchitecture: "Synthetic-Ada",
+          gpuVramGb: 48,
+          gpuTdpWatts: 350,
+          streamsPerGpuAtSla: 20,
+          modelVramFootprintGb: 18,
+          kvCacheGbPerStream: 0.25,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 1.25,
+          rateCurrency: "USD",
+          fxRateToTarget: 84,
+          egressAndStorageMonthly: 15000,
+          platformFeeMonthly: 10000,
+          rentalIncludesPower: true,
+          additionalOpsMonthly: 65000,
+          riskNote: "Dedicated capacity is heavily underutilized at 6 peak streams.",
+        }),
+        makeDefaultOption({
+          optionId: "opt_colo_low",
+          optionLabel: "Colocation 141GB Pod (Metered Power)",
+          optionType: "COLOCATION_POD",
+          providerLabel: "E0-Colo-Partner-B",
+          gpuSkuName: "E0-GPU-141G-MIG",
+          gpuArchitecture: "Synthetic-Hopper",
+          gpuVramGb: 141,
+          gpuBandwidthGbps: 4800,
+          gpuTdpWatts: 700,
+          supportsMig: true,
+          streamsPerGpuAtSla: 55,
+          modelVramFootprintGb: 18,
+          kvCacheGbPerStream: 0.25,
+          redundancyExtraGpus: 1,
+          gpuHourlyRate: 3.6,
+          rateCurrency: "USD",
+          fxRateToTarget: 84,
+          egressAndStorageMonthly: 20000,
+          platformFeeMonthly: 15000,
+          rentalIncludesPower: false,
+          additionalOpsMonthly: 80000,
+          powerSiteLabel: "E0-Neutral-Colo-Facility",
+          powerBasePue: 1.28,
+          powerAmbientTempC: 40,
+          powerReferenceTempC: 35,
+          powerPueSlopePerC: 0.012,
+          powerNetTariffPerKwh: 6.0,
+          riskNote: "Fixed colocation and GPU commitment exceeds low-volume API spend.",
+        }),
+      ],
+    },
+  },
+];
+
+export function validateComputeAuditForm(f: ComputeAuditForm): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!f.auditId.trim()) issues.push({ field: "auditId", message: "Audit ID is required." });
+  if (!f.clientLabel.trim())
+    issues.push({ field: "clientLabel", message: "Client label is required." });
+  if (!f.billingUnitLabel.trim())
+    issues.push({ field: "billingUnitLabel", message: "Billing unit label is required." });
+  if (!Number.isFinite(f.monthlyBillableUnits) || f.monthlyBillableUnits < 0) {
+    issues.push({ field: "monthlyBillableUnits", message: "Monthly billable units must be >= 0." });
+  }
+  if (!Number.isInteger(f.peakConcurrentStreams) || f.peakConcurrentStreams < 0) {
+    issues.push({
+      field: "peakConcurrentStreams",
+      message: "Peak concurrent streams must be an integer >= 0.",
+    });
+  }
+  if (!Number.isFinite(f.comparableBaselineMonthly) || f.comparableBaselineMonthly <= 0) {
+    issues.push({
+      field: "comparableBaselineMonthly",
+      message: "Comparable baseline monthly spend must be > 0.",
+    });
+  }
+  if (
+    !Number.isFinite(f.tsclTargetMarginFraction) ||
+    f.tsclTargetMarginFraction < 0 ||
+    f.tsclTargetMarginFraction >= 1
+  ) {
+    issues.push({
+      field: "tsclTargetMarginFraction",
+      message: "TSCL target margin fraction must be in [0, 1.0).",
+    });
+  }
+  if (!f.candidateOptions.length) {
+    issues.push({
+      field: "candidateOptions",
+      message: "At least one candidate compute option is required.",
+    });
+  }
+  const seenIds = new Set<string>();
+  for (const opt of f.candidateOptions) {
+    const id = opt.optionId.trim();
+    if (!id) {
+      issues.push({ field: "candidateOptions", message: "Every candidate option needs an option_id." });
+    } else if (seenIds.has(id)) {
+      issues.push({ field: "candidateOptions", message: `Duplicate option_id: "${id}".` });
+    }
+    seenIds.add(id);
+
+    if (opt.optionType === "EXTERNAL_API") {
+      if (!Number.isFinite(opt.apiUnitRate) || opt.apiUnitRate < 0) {
+        issues.push({ field: id, message: `Option "${id}" API unit rate must be >= 0.` });
+      }
+      if (!Number.isFinite(opt.apiFixedMonthlyFee) || opt.apiFixedMonthlyFee < 0) {
+        issues.push({ field: id, message: `Option "${id}" API fixed fee must be >= 0.` });
+      }
+    } else {
+      if (!Number.isFinite(opt.gpuVramGb) || opt.gpuVramGb <= 0) {
+        issues.push({ field: id, message: `Option "${id}" GPU VRAM must be > 0.` });
+      }
+      if (!Number.isFinite(opt.streamsPerGpuAtSla) || opt.streamsPerGpuAtSla <= 0) {
+        issues.push({ field: id, message: `Option "${id}" streams/GPU must be > 0.` });
+      }
+      if (!Number.isFinite(opt.modelVramFootprintGb) || opt.modelVramFootprintGb <= 0) {
+        issues.push({ field: id, message: `Option "${id}" model VRAM must be > 0.` });
+      }
+      if (!Number.isFinite(opt.gpuHourlyRate) || opt.gpuHourlyRate < 0) {
+        issues.push({ field: id, message: `Option "${id}" GPU hourly rate must be >= 0.` });
+      }
+      if (
+        opt.rateCurrency !== f.currency &&
+        (!Number.isFinite(opt.fxRateToTarget) || opt.fxRateToTarget <= 0)
+      ) {
+        issues.push({ field: id, message: `Option "${id}" FX rate must be > 0.` });
+      }
+    }
+  }
+  return issues;
+}
+
+export function buildComputeAuditPayload(f: ComputeAuditForm) {
+  const supportedPrecisions: PrecisionFormat[] = Array.from(
+    new Set<PrecisionFormat>(["FP16", "BF16", "FP8", "INT8", f.requiredPrecision])
+  );
+
+  return {
+    audit_id: f.auditId.trim(),
+    client_label: f.clientLabel.trim(),
+    workload_domain: f.workloadDomain,
+    currency: f.currency,
+    billing_unit_label: f.billingUnitLabel.trim(),
+    monthly_billable_units: String(f.monthlyBillableUnits),
+    peak_concurrent_streams: f.peakConcurrentStreams,
+    required_precision: f.requiredPrecision,
+    customer_baseline: {
+      currency: f.currency,
+      projected_equivalent_monthly: String(f.comparableBaselineMonthly),
+      baseline_is_confirmed_invoice: f.baselineConfirmedInvoice,
+      evidence_grade: f.baselineEvidenceGrade,
+    },
+    tscl_target_margin_fraction: String(f.tsclTargetMarginFraction),
+    demand_evidence_grade: f.demandEvidenceGrade,
+    candidate_options: f.candidateOptions.map((opt) => {
+      const riskNotes = opt.riskNote.trim() ? [opt.riskNote.trim()] : [];
+      const additionalCostItems =
+        opt.additionalOpsMonthly > 0
+          ? [
+              {
+                cost_id: `${opt.optionId.trim()}_ops_support`,
+                category: "OPERATIONS_SUPPORT",
+                description: "Managed operations, telemetry & support",
+                monthly_amount: String(opt.additionalOpsMonthly),
+                includes_power: false,
+                evidence_grade: opt.evidenceGrade,
+              },
+            ]
+          : [];
+
+      if (opt.optionType === "EXTERNAL_API") {
+        return {
+          option_id: opt.optionId.trim(),
+          option_label: opt.optionLabel.trim(),
+          option_type: opt.optionType,
+          provider_label: opt.providerLabel.trim() || "External-API-Vendor",
+          evidence_grade: opt.evidenceGrade,
+          risk_notes: riskNotes,
+          api_unit_rate: String(opt.apiUnitRate),
+          api_fixed_monthly_fee: String(opt.apiFixedMonthlyFee),
+          additional_cost_items: additionalCostItems,
+        };
+      }
+
+      const separatePowerInput = opt.rentalIncludesPower
+        ? null
+        : {
+            site_label: opt.powerSiteLabel.trim() || "E0-Neutral-Colo-Facility",
+            currency: f.currency,
+            allocated_gpus: 1,
+            gpu_tdp_watts: String(opt.gpuTdpWatts),
+            gpu_load_factor: "0.80",
+            host_overhead_watts_per_server: "500",
+            allocated_servers: 1,
+            network_and_storage_kw: "0.50",
+            base_pue: String(opt.powerBasePue),
+            ambient_temp_c: String(opt.powerAmbientTempC),
+            reference_temp_c: String(opt.powerReferenceTempC),
+            pue_temp_slope_per_c: String(opt.powerPueSlopePerC),
+            wue_liters_per_kwh: "0.0",
+            operating_hours_per_month: String(opt.billedHoursPerMonth),
+            tariff_components: [
+              {
+                component_id: `${opt.optionId.trim()}_landed_tariff`,
+                label: "Synthetic Net Metered Tariff (E0)",
+                rate_per_kwh: String(opt.powerNetTariffPerKwh),
+                waiver_fraction: "0",
+                evidence_grade: opt.evidenceGrade,
+              },
+            ],
+            evidence_grade: opt.evidenceGrade,
+          };
+
+      return {
+        option_id: opt.optionId.trim(),
+        option_label: opt.optionLabel.trim(),
+        option_type: opt.optionType,
+        provider_label: opt.providerLabel.trim() || "E0-GPU-Provider",
+        evidence_grade: opt.evidenceGrade,
+        risk_notes: riskNotes,
+        candidate_gpu: {
+          sku_name: opt.gpuSkuName.trim(),
+          architecture: opt.gpuArchitecture.trim() || "Synthetic-Arch",
+          vram_gb: String(opt.gpuVramGb),
+          memory_bandwidth_gbps: String(opt.gpuBandwidthGbps),
+          tdp_watts: String(opt.gpuTdpWatts),
+          supported_precisions: supportedPrecisions,
+          supports_mig: opt.supportsMig,
+          mig_profiles: opt.supportsMig ? { "1g.18gb": "18", "7g.141gb": String(opt.gpuVramGb) } : {},
+          evidence_grade: opt.evidenceGrade,
+        },
+        streams_per_gpu_at_sla: String(opt.streamsPerGpuAtSla),
+        model_vram_footprint_gb: String(opt.modelVramFootprintGb),
+        kv_cache_gb_per_stream: String(opt.kvCacheGbPerStream),
+        vram_safety_headroom_fraction: String(opt.vramSafetyHeadroomFraction),
+        target_utilization_cap: String(opt.targetUtilizationCap),
+        gpus_per_server: opt.gpusPerServer,
+        redundancy_mode: opt.redundancyMode,
+        redundancy_extra_gpus: opt.redundancyExtraGpus,
+        allow_tensor_parallel: opt.allowTensorParallel,
+        gpu_hourly_rate: String(opt.gpuHourlyRate),
+        rate_currency: opt.rateCurrency,
+        fx_rate_to_target: opt.rateCurrency === f.currency ? "1" : String(opt.fxRateToTarget),
+        billed_hours_per_month: String(opt.billedHoursPerMonth),
+        committed_discount_fraction: String(opt.committedDiscountFraction),
+        availability_fraction: String(opt.availabilityFraction),
+        occupancy_fraction: String(opt.occupancyFraction),
+        egress_and_storage_monthly: String(opt.egressAndStorageMonthly),
+        platform_fee_monthly: String(opt.platformFeeMonthly),
+        rental_includes_power: opt.rentalIncludesPower,
+        separate_power_input: separatePowerInput,
+        additional_cost_items: additionalCostItems,
+      };
+    }),
+  };
+}
+
+export function formatComputeAuditCsv(
+  result: ApiComputeAuditL4Response | ApiComputeAuditL2Response
+): string {
+  const isL4 = result.disclosure_tier === "L4_CONFIDENTIAL_FOUNDER";
+  const headers = [
+    "audit_id",
+    "client_label",
+    "disclosure_tier",
+    "rank",
+    "option_id",
+    "option_label",
+    "option_type",
+    "feasible",
+    "gpu_sku",
+    "total_allocated_gpus",
+    "allocated_servers",
+    "facility_load_kw",
+    ...(isL4 ? ["internal_delivery_cost_monthly"] : []),
+    "client_monthly_cost",
+    "client_unit_cost",
+    "estimated_savings_vs_baseline_monthly",
+    "estimated_savings_vs_baseline_fraction",
+    "lowest_evidence_grade",
+    "recommended",
+    "input_sha256",
+  ];
+
+  const rows = result.evaluated_options.map((opt) => {
+    if (isL4) {
+      const l4Opt = opt as ApiAuditOptionEvaluationL4;
+      return [
+        result.audit_id,
+        result.client_label,
+        result.disclosure_tier,
+        l4Opt.rank ?? "",
+        l4Opt.option_id,
+        l4Opt.option_label,
+        l4Opt.option_type,
+        l4Opt.feasible,
+        l4Opt.compute_sizing?.sku_name ?? "",
+        l4Opt.compute_sizing?.total_allocated_gpus ?? "",
+        l4Opt.compute_sizing?.allocated_servers ?? "",
+        l4Opt.power_economics?.total_facility_load_kw ?? "",
+        l4Opt.internal_delivery_cost_monthly ?? "",
+        l4Opt.proposed_client_monthly_cost ?? "",
+        l4Opt.cost_per_delivered_unit ?? "",
+        l4Opt.estimated_savings_vs_baseline_monthly ?? "",
+        l4Opt.estimated_savings_vs_baseline_fraction ?? "",
+        l4Opt.lowest_evidence_grade,
+        l4Opt.option_id === result.recommended_option_id,
+        result.audit.input_sha256,
+      ];
+    }
+    const l2Opt = opt as ApiAuditOptionEvaluationL2;
+    return [
+      result.audit_id,
+      result.client_label,
+      result.disclosure_tier,
+      l2Opt.rank ?? "",
+      l2Opt.option_id,
+      l2Opt.option_label,
+      l2Opt.option_type,
+      l2Opt.feasible,
+      l2Opt.recommended_gpu_sku ?? "",
+      l2Opt.total_allocated_gpus ?? "",
+      l2Opt.allocated_servers ?? "",
+      l2Opt.facility_load_kw ?? "",
+      l2Opt.client_monthly_cost ?? "",
+      l2Opt.client_unit_cost ?? "",
+      l2Opt.estimated_savings_vs_baseline_monthly ?? "",
+      l2Opt.estimated_savings_vs_baseline_fraction ?? "",
+      l2Opt.lowest_evidence_grade,
+      l2Opt.option_id === result.recommended_option_id,
+      result.audit.input_sha256,
+    ];
+  });
+
+  return [
+    headers.map(escapeCsvCell).join(","),
+    ...rows.map((r) => r.map(escapeCsvCell).join(",")),
+  ].join("\n");
+}
