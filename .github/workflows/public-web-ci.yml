@@ -2,7 +2,7 @@ name: TharScale Public Web CI (Cloudflare Static Export)
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, feature/cloudflare-public-web]
     paths:
       - "public-web/**"
       - ".github/workflows/public-web-ci.yml"

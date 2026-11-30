@@ -399,6 +399,7 @@ textarea {
   border-radius: var(--radius-lg);
   padding: 22px;
   box-shadow: var(--shadow-card);
+  min-width: 0;
 }
 
 .card-interactive {
@@ -459,13 +460,17 @@ textarea {
   align-items: start;
 }
 
+.workspace-grid > * {
+  min-width: 0;
+}
+
 @media (max-width: 1024px) {
   .grid-3,
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -473,7 +478,7 @@ textarea {
   .grid-2,
   .grid-3,
   .grid-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -776,16 +781,19 @@ table.data-table tbody tr:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .stack-md {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .stack-lg {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  min-width: 0;
 }
