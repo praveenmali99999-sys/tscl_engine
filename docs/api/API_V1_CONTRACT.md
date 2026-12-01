@@ -15,8 +15,9 @@ All confidential L4 endpoints enforce **fail-closed server-side authentication a
 | `GET /api/v1/auth/session` | `L1_PUBLIC` | Optional (server-verified) | Returns server-verified `role`, `max_disclosure_tier`, `authenticated`, `actor_id`, `l4_access_granted`. Emits `Cache-Control: no-store`. |
 | `POST /api/v1/commercial/offer-l2` | `L2_CUSTOMER_AUTHORIZED` | None (sanitized L2 projection) | Emits proposed price, unit price, comparable baseline, and estimated savings. **Never exposes internal cost breakdown, delivery cost, vendor rates, or gross margin in 200 or 422 responses.** |
 | `POST /api/v1/workflows/voice-ai-pilot/offer-l2` | `L2_CUSTOMER_AUTHORIZED` | None (sanitized L2 projection) | Emits demand/concurrency sizing and L2 customer offer only. Zero internal cost/margin fields in 200 or 422 responses. |
+| `POST /api/v1/workflows/compute-economics-audit/client-report-l2` | `L2_CUSTOMER_AUTHORIZED` | None (sanitized L2 projection) | Vendor-neutral AI Compute Economics Audit client-safe report + Markdown brief (`markdown_brief_l2`). Zero internal delivery cost, TSCL margin, vendor discount, hourly vendor rate, or cost breakdown in 200 or 422 responses. |
 | `POST /api/v1/compute/*`, `POST /api/v1/power/*` | `L3_INTERNAL_ENGINEERING` | Engineering scope (non-confidential physics) | Internal technical sizing and thermal/power physics. |
-| `POST /api/v1/commercial/rental`, `/price`, `/financials`, `/scenarios/*`, `/workflows/voice-ai-pilot` | `L4_CONFIDENTIAL_FOUNDER` | **`FOUNDER_L4` required (`401` anonymous/invalid, `403` lower roles)** | Full delivery cost ledger, internal margins, CAPEX/OPEX/IRR/DSCR, and sensitivity stress tests. Emits `Cache-Control: no-store` and `X-Disclosure-Tier: L4_CONFIDENTIAL_FOUNDER`. Private backend deployment only; never published on static public hosting. |
+| `POST /api/v1/commercial/rental`, `/price`, `/financials`, `/scenarios/*`, `/workflows/voice-ai-pilot`, `/workflows/compute-economics-audit` | `L4_CONFIDENTIAL_FOUNDER` | **`FOUNDER_L4` required (`401` anonymous/invalid, `403` lower roles)** | Full delivery cost ledger, internal margins, CAPEX/OPEX/IRR/DSCR, sensitivity stress tests, and full L4 Compute Economics Audit. Emits `Cache-Control: no-store` and `X-Disclosure-Tier: L4_CONFIDENTIAL_FOUNDER`. Private backend deployment only; never published on static public hosting. |
 
 ## Endpoints
 
@@ -27,12 +28,14 @@ All confidential L4 endpoints enforce **fail-closed server-side authentication a
 5. `POST /api/v1/power/calculate` — IT power, ambient thermal derating, PUE, WUE & electricity tariff (`L3_INTERNAL_ENGINEERING`)
 6. `POST /api/v1/commercial/offer-l2` — Strict L2 customer offer projection (`L2_CUSTOMER_AUTHORIZED`)
 7. `POST /api/v1/workflows/voice-ai-pilot/offer-l2` — End-to-end Voice AI asset-light pilot L2 offer (`L2_CUSTOMER_AUTHORIZED`)
-8. `POST /api/v1/commercial/rental` — Asset-light GPU rental economics (**`FOUNDER_L4` required**)
-9. `POST /api/v1/commercial/price` — L4 full delivery cost, pricing & gross margin (**`FOUNDER_L4` required**)
-10. `POST /api/v1/commercial/financials` — EBITDA, EMI, DSCR, payback, NPV & IRR appraisal (**`FOUNDER_L4` required**)
-11. `POST /api/v1/commercial/scenarios/compare` — Multi-scenario comparison & ranking (**`FOUNDER_L4` required**)
-12. `POST /api/v1/commercial/scenarios/sensitivity` — 2D cost-shock × target-margin stress test (**`FOUNDER_L4` required**)
-13. `POST /api/v1/workflows/voice-ai-pilot` — End-to-end Voice AI asset-light pilot L4 (**`FOUNDER_L4` required**)
+8. `POST /api/v1/workflows/compute-economics-audit/client-report-l2` — Vendor-neutral AI Compute Economics Audit L2 client report & Markdown brief (`L2_CUSTOMER_AUTHORIZED`)
+9. `POST /api/v1/commercial/rental` — Asset-light GPU rental economics (**`FOUNDER_L4` required**)
+10. `POST /api/v1/commercial/price` — L4 full delivery cost, pricing & gross margin (**`FOUNDER_L4` required**)
+11. `POST /api/v1/commercial/financials` — EBITDA, EMI, DSCR, payback, NPV & IRR appraisal (**`FOUNDER_L4` required**)
+12. `POST /api/v1/commercial/scenarios/compare` — Multi-scenario comparison & ranking (**`FOUNDER_L4` required**)
+13. `POST /api/v1/commercial/scenarios/sensitivity` — 2D cost-shock × target-margin stress test (**`FOUNDER_L4` required**)
+14. `POST /api/v1/workflows/voice-ai-pilot` — End-to-end Voice AI asset-light pilot L4 (**`FOUNDER_L4` required**)
+15. `POST /api/v1/workflows/compute-economics-audit` — Vendor-neutral AI Compute Economics Audit L4 (**`FOUNDER_L4` required**)
 
 ## Hardening & Error Semantics
 

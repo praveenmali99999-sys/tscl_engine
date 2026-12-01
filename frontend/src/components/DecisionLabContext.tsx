@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ApiHealthResponse, SavedScenarioEntry } from "@/lib/contracts";
 import { DEFAULT_API_BASE_URL, EngineApiError, checkApiHealth } from "@/lib/engineClient";
-import { loadSavedScenarios, persistSavedScenarios } from "@/lib/formatters";
+import { loadSavedScenarios } from "@/lib/formatters";
 
 export type HealthState = "checking" | "online" | "offline";
 
@@ -33,18 +33,11 @@ export function DecisionLabProvider({ children }: { children: React.ReactNode })
   const [healthData, setHealthData] = useState<ApiHealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioEntry[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-
+  // Until authenticated server-side persistence is available, scenarios live only
+  // in this React provider. Remove any legacy localStorage records on first load.
   useEffect(() => {
-    setSavedScenarios(loadSavedScenarios());
-    setHydrated(true);
+    loadSavedScenarios();
   }, []);
-
-  useEffect(() => {
-    if (hydrated) {
-      persistSavedScenarios(savedScenarios);
-    }
-  }, [savedScenarios, hydrated]);
 
   const refreshHealth = useCallback(async () => {
     setHealthState("checking");
