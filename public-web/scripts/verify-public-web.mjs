@@ -13,6 +13,9 @@ const srcDir = path.join(rootDir, "src");
 const REQUIRED_FILES = [
   "index.html",
   "solutions/index.html",
+  "audit/index.html",
+  "audit/enquiry/index.html",
+  "audit/sample-report/index.html",
   "compute-explorer/index.html",
   "decision-lab/index.html",
   "benchmark-lab/index.html",
@@ -34,9 +37,15 @@ const FORBIDDEN_PATTERNS = [
   "pricing_l4",
   "selling_price_monthly",
   "capex_commitment_authorized",
+  "internal_delivery_cost",
+  "gpu_hourly_rate",
+  "committed_discount_fraction",
+  "provider_label",
   "TSCL_FOUNDER_API_TOKEN",
   "BEGIN PRIVATE KEY",
   "Authorization: Bearer",
+  "localhost:8000",
+  "127.0.0.1:8000",
 ];
 
 let failures = 0;
@@ -137,9 +146,23 @@ for (const rel of PAGE_HTML_FILES) {
   }
 }
 check(
-  "Internal navigation link integrity across all 9 pages",
+  `Internal navigation link integrity across all ${PAGE_HTML_FILES.length} pages`,
   brokenLinks.length === 0,
   brokenLinks.join("; ")
+);
+
+// 4. Honest static-hosting & E0 non-binding disclosures on Compute Audit routes
+const enquiryHtml = fs.readFileSync(path.join(outDir, "audit/enquiry/index.html"), "utf8");
+check(
+  "Enquiry page discloses zero-backend browser-local behavior & contact@tharscl.in",
+  enquiryHtml.includes("does not submit forms to a server") &&
+    enquiryHtml.includes("contact@tharscl.in")
+);
+
+const sampleHtml = fs.readFileSync(path.join(outDir, "audit/sample-report/index.html"), "utf8");
+check(
+  "Sample report page labels E0 synthetic data as NOT A COMMERCIAL QUOTATION",
+  sampleHtml.includes("NOT A COMMERCIAL QUOTATION") && sampleHtml.includes("E0 SYNTHETIC")
 );
 
 console.log(

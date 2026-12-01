@@ -31,6 +31,11 @@ export function downloadCsvFile(
   triggerBlobDownload(blob, filename);
 }
 
+export function downloadMarkdownFile(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  triggerBlobDownload(blob, filename);
+}
+
 function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

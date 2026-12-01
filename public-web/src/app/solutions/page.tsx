@@ -217,6 +217,12 @@ export default function SolutionsPage() {
           <Link href={explorerHref} className="btn btn-gold">
             Screen GPUs in Compute Explorer →
           </Link>
+          <Link href="/audit/" className="btn btn-teal" data-testid="solutions-cta-audit">
+            AI Compute Economics Audit →
+          </Link>
+          <Link href="/audit/sample-report/" className="btn">
+            View E0 Sample Audit Report
+          </Link>
           <button
             type="button"
             className="btn"
@@ -224,7 +230,7 @@ export default function SolutionsPage() {
           >
             Reset to Profile Defaults
           </button>
-          <Link href="/contact/" className="btn btn-teal">
+          <Link href="/contact/" className="btn">
             Request Custom Architecture Review
           </Link>
         </div>

@@ -50,7 +50,7 @@ export function SiteFooter() {
               Engineering Modules
             </div>
             <ul className="footer-links">
-              {PUBLIC_NAV_ITEMS.slice(1, 7).map((item) => (
+              {PUBLIC_NAV_ITEMS.slice(1, 8).map((item) => (
                 <li key={item.href}>
                   <Link href={item.href}>{item.label}</Link>
                 </li>
@@ -75,6 +75,12 @@ export function SiteFooter() {
             <ul className="footer-links">
               <li>
                 <Link href="/">Home</Link>
+              </li>
+              <li>
+                <Link href="/audit/sample-report/">E0 Sample Audit Report</Link>
+              </li>
+              <li>
+                <Link href="/audit/enquiry/">Audit Scoping Brief Builder</Link>
               </li>
               <li>
                 <Link href="/about/">About TSCL &amp; Evidence Framework</Link>
