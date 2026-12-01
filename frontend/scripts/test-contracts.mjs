@@ -482,6 +482,42 @@ try {
     assert.equal(serialized.includes("157200"), false);
     assert.equal(serialized.includes("331600"), false);
     assert.equal(serialized.includes("Confidential vendor GPU rental"), false);
+
+    // PR #23 Session-Only Security Control: verify loadSavedScenarios & persistSavedScenarios
+    // actively purge legacy localStorage and NEVER call setItem.
+    const removedKeys = [];
+    let setItemCalls = 0;
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      localStorage: {
+        removeItem(k) {
+          removedKeys.push(k);
+        },
+        setItem() {
+          setItemCalls += 1;
+          throw new Error("setItem must never be called for private scenarios");
+        },
+        getItem() {
+          return '[{"legacy":"l4_secret"}]';
+        },
+      },
+    };
+    try {
+      const loaded = formatters.loadSavedScenarios();
+      assert.deepEqual(loaded, []);
+      formatters.persistSavedScenarios([l4Entry]);
+      assert.equal(setItemCalls, 0);
+      assert.deepEqual(removedKeys, [
+        formatters.SAVED_SCENARIOS_STORAGE_KEY,
+        formatters.SAVED_SCENARIOS_STORAGE_KEY,
+      ]);
+    } finally {
+      if (prevWindow === undefined) {
+        delete globalThis.window;
+      } else {
+        globalThis.window = prevWindow;
+      }
+    }
   });
 
   await runTest("12. Workload-Specific Calculators (Voice AI, LLM Inference, RAG): payload schemas, validation & zero silent fallback", async () => {

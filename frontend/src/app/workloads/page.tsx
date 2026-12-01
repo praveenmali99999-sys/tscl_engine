@@ -1285,7 +1285,33 @@ export default function WorkloadCalculatorsPage() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="r-evram">Embed + Rerank + Gen VRAM (GB)</label>
+                    <label htmlFor="r-emb-vram">Embedding VRAM (GiB)</label>
+                    <input
+                      id="r-emb-vram"
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      value={ragForm.embeddingModelVramGb}
+                      onChange={(e) =>
+                        setRagForm({ ...ragForm, embeddingModelVramGb: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="r-rerank-vram">Reranker VRAM (GiB)</label>
+                    <input
+                      id="r-rerank-vram"
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={ragForm.rerankerModelVramGb}
+                      onChange={(e) =>
+                        setRagForm({ ...ragForm, rerankerModelVramGb: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="r-evram">Generator LLM VRAM (GiB)</label>
                     <input
                       id="r-evram"
                       type="number"
@@ -1295,7 +1321,6 @@ export default function WorkloadCalculatorsPage() {
                       onChange={(e) =>
                         setRagForm({ ...ragForm, generatorModelVramGb: Number(e.target.value) })
                       }
-                      title="Generator LLM VRAM (added to Embedding + Reranker VRAM)"
                     />
                   </div>
                   <div className="field">

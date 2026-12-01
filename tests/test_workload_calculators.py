@@ -653,3 +653,129 @@ def test_workloads_package_has_zero_float_calls() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 assert node.func.id != "float", f"Prohibited float() call in {py_file.name}"
+
+
+# =====================================================================
+# 6. PR #24 Integration Readiness: Deep RBAC, Currency/FX/Power, & E0 Gates
+# =====================================================================
+
+
+@pytest.mark.parametrize("slug", ["voice-ai", "llm-inference", "rag"])
+def test_workload_l4_malformed_json_and_spoofed_headers_fail_closed(slug: str) -> None:
+    customer_token = "tscl-customer-workloads-test-token-222"
+    app = create_app(
+        founder_token=FOUNDER_TOKEN,
+        engineer_token=ENGINEER_TOKEN,
+        customer_token=customer_token,
+    )
+    client = TestClient(app)
+    l4_path = f"/api/v1/workloads/{slug}"
+
+    # Malformed payload must STILL fail closed with 401/403 (never 422) for unauthorized callers
+    assert client.post(l4_path, json={"invalid": "payload"}).status_code == 401
+    assert (
+        client.post(
+            l4_path,
+            json={"invalid": "payload"},
+            headers={"Authorization": f"Bearer {ENGINEER_TOKEN}"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            l4_path,
+            json={"invalid": "payload"},
+            headers={"Authorization": f"Bearer {customer_token}"},
+        ).status_code
+        == 403
+    )
+    # Spoofed role/disclosure headers without valid token must be rejected with 401
+    assert (
+        client.post(
+            l4_path,
+            json={"invalid": "payload"},
+            headers={
+                "X-Role": "FOUNDER_L4",
+                "X-Disclosure-Tier": "L4_CONFIDENTIAL_FOUNDER",
+            },
+        ).status_code
+        == 401
+    )
+
+
+def test_rag_l2_422_redacts_vector_db_cost() -> None:
+    app = create_app(founder_token=FOUNDER_TOKEN, engineer_token=ENGINEER_TOKEN)
+    client = TestClient(app)
+    payload = _rag_input().model_dump(mode="json")
+    payload["vector_db_monthly_cost"] = -100
+    resp = client.post("/api/v1/workloads/rag/offer-l2", json=payload)
+    assert resp.status_code == 422
+    assert "vector_db_monthly_cost" not in resp.text
+    assert "redacted_parameter" in resp.text
+
+
+@pytest.mark.parametrize(
+    ("factory",),
+    [(_voice_ai_input,), (_llm_input,), (_rag_input,)],
+)
+def test_workloads_reject_currency_mismatch_and_missing_fx(factory: object) -> None:
+    # 1. Baseline currency mismatch rejected immediately
+    usd_baseline = CustomerBaseline(
+        currency=Currency.USD,
+        projected_equivalent_monthly=Decimal("50000"),
+        baseline_is_confirmed_invoice=False,
+        evidence_grade=EvidenceGrade.E0,
+    )
+    with pytest.raises(ValidationError, match="Currency mismatch"):
+        factory(customer_baseline=usd_baseline)  # type: ignore[operator]
+
+    # 2. Missing FX when rate_currency (USD) != currency (INR) rejected immediately
+    with pytest.raises(ValidationError, match="fx_rate_to_target"):
+        factory(rate_currency=Currency.USD, fx_rate_to_target=None)  # type: ignore[operator]
+
+
+def test_workloads_separate_metered_power_and_e0_governance_restrictions() -> None:
+    power_inp = PowerCalculationInput(
+        site_label="Synthetic-Colo-E0",
+        currency=Currency.INR,
+        allocated_gpus=1,
+        gpu_tdp_watts=Decimal("350"),
+        gpu_load_factor=Decimal("0.80"),
+        host_overhead_watts_per_server=Decimal("500"),
+        allocated_servers=1,
+        base_pue=Decimal("1.35"),
+        ambient_temp_c=Decimal("40"),
+        reference_temp_c=Decimal("35"),
+        pue_temp_slope_per_c=Decimal("0.01"),
+        wue_liters_per_kwh=Decimal("0.5"),
+        operating_hours_per_month=Decimal("730"),
+        tariff_components=[
+            TariffComponent(component_id="base_energy", label="Base Energy", rate_per_kwh=Decimal("8.5"))
+        ],
+    )
+
+    results = [
+        run_voice_ai_workload(_voice_ai_input(rental_includes_power=False, separate_power_input=power_inp)),
+        run_llm_inference_workload(_llm_input(rental_includes_power=False, separate_power_input=power_inp)),
+        run_rag_workload(_rag_input(rental_includes_power=False, separate_power_input=power_inp)),
+    ]
+
+    for res in results:
+        # Separate metered power must flow into L4 economics & cost breakdown
+        assert res.power_economics is not None
+        assert res.power_economics.monthly_electricity_cost > 0
+        assert res.pricing_l4 is not None
+        assert any(
+            item.category == CostCategory.ELECTRICITY_DIRECT for item in res.pricing_l4.cost_breakdown
+        )
+
+        # Strict E0 evidence & governance restrictions must remain enforced
+        assert res.audit.lowest_evidence_grade == EvidenceGrade.E0
+        assert res.governance.mathematical_validation == "PASSED"
+        assert res.governance.engineering_validation == "UNVERIFIED"
+        assert res.governance.commercial_validation == "UNVERIFIED"
+        assert res.governance.founder_approval == "PENDING"
+        assert res.governance.release_blocked is True
+        assert res.production_commitment_authorized is False
+        assert res.capex_commitment_authorized is False
+

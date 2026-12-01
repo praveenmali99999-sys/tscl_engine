@@ -439,24 +439,20 @@ async function main() {
   );
   assert.ok(cmpCardText.includes("E0-Synthetic-Committed-20pct"));
 
-  // Phase 5 Security Check: Verify localStorage contains ZERO L4 confidential fields
+  // Phase 5 / PR #23 Security Check: Verify private scenarios stay strictly in React memory
+  // with ZERO browser localStorage/sessionStorage persistence.
   const rawStored = await cdp.evalJs(
     `window.localStorage.getItem("tscl_decision_lab_scenarios_v1")`
   );
-  assert.ok(typeof rawStored === "string" && rawStored.length > 0, "Expected saved scenarios in localStorage");
-  const storedEntries = JSON.parse(rawStored);
-  assert.ok(storedEntries.length >= 3, "Expected >= 3 saved scenario entries in localStorage");
-  for (const item of storedEntries) {
-    assert.equal(item.summary.disclosureTier, "L2_CUSTOMER_AUTHORIZED");
-    assert.equal(item.summary.fullDeliveryCostMonthly, null);
-    assert.equal(item.summary.unitDeliveryCost, null);
-    assert.equal(item.summary.grossMarginMonthly, null);
-    assert.equal(item.summary.achievedMarginPct, null);
-    assert.equal(item.summary.rentalCostMonthly, null);
-    assert.deepEqual(item.summary.costBreakdown, []);
-  }
+  assert.equal(
+    rawStored,
+    null,
+    "Session-only security control violated: tscl_decision_lab_scenarios_v1 must never be written to localStorage"
+  );
+  const sessionStorageLen = await cdp.evalJs(`window.sessionStorage.length`);
+  assert.equal(sessionStorageLen, 0, "Expected zero entries in sessionStorage");
   console.log(
-    "      UI '/scenarios' verified: Authenticated FastAPI /scenarios/compare rendered & localStorage has ZERO L4 confidential data."
+    "      UI '/scenarios' verified: Authenticated FastAPI /scenarios/compare rendered & browser localStorage/sessionStorage remain strictly empty (session-only control intact)."
   );
 
   await cdp.evalJs(`document.querySelector('a[href^="/status"]').click()`);

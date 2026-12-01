@@ -255,6 +255,30 @@ class RAGWorkloadInput(RAGSizingInput):
             return None
         return to_decimal(v)  # type: ignore[arg-type]
 
+    @model_validator(mode="after")
+    def _validate_commercial_consistency(self) -> RAGWorkloadInput:
+        if self.customer_baseline.currency != self.currency:
+            raise ValueError(
+                f"Currency mismatch: workload currency {self.currency.value} != "
+                f"customer_baseline currency {self.customer_baseline.currency.value}."
+            )
+        if self.rate_currency != self.currency and self.fx_rate_to_target is None:
+            raise ValueError(
+                f"fx_rate_to_target is required when rate_currency ({self.rate_currency.value}) "
+                f"!= target currency ({self.currency.value})."
+            )
+        if self.separate_power_input is not None:
+            if self.rental_includes_power:
+                raise ValueError(
+                    "Duplicate power cost prevented: separate_power_input cannot be supplied when rental_includes_power=True."
+                )
+            if self.separate_power_input.currency != self.currency:
+                raise ValueError(
+                    f"Currency mismatch: separate_power_input currency {self.separate_power_input.currency.value} "
+                    f"!= workload currency {self.currency.value}."
+                )
+        return self
+
 
 class RAGWorkloadResultL4(StrictModel):
     """Full L4 Confidential Founder end-to-end RAG workload result."""
