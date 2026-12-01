@@ -98,8 +98,14 @@ export const PRIMARY_NAV_GROUPS: NavGroup[] = [
   {
     id: "infrastructure",
     label: "Infrastructure",
-    primaryHref: "/decision-lab/",
+    primaryHref: "/infrastructure/",
     items: [
+      {
+        href: "/infrastructure/",
+        label: "Infrastructure Engineering Hub",
+        description: "Power, renewables, cooling, water, fibre, and facility feasibility framework.",
+        badge: "Hub",
+      },
       {
         href: "/decision-lab/",
         label: "Power, Cooling & Thermal Modelling",
@@ -111,11 +117,6 @@ export const PRIMARY_NAV_GROUPS: NavGroup[] = [
         label: "Facility & Cooling Trade-Offs",
         description: "Screen air, liquid, and zero-water cooling under hard ambient constraints.",
         badge: "E0",
-      },
-      {
-        href: "/india-compute-intelligence/",
-        label: "Site Feasibility Factors",
-        description: "Power, fibre, cooling, land, and water-risk evaluation across Indian regions.",
       },
     ],
   },
@@ -129,6 +130,11 @@ export const PRIMARY_NAV_GROUPS: NavGroup[] = [
         label: "India Compute Intelligence",
         description: "Unbiased, user-weighted multi-criteria regional evaluation across 6 Indian states.",
         badge: "Neutral E0",
+      },
+      {
+        href: "/india-compute-intelligence/#policy-eligibility",
+        label: "Policy & Incentive Eligibility Framework",
+        description: "IndiaAI compute context, data residency, and evidence-gated state policy checks.",
       },
       {
         href: "/audit/sample-report/",
