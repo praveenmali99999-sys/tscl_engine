@@ -76,6 +76,7 @@ const outDir = compileLibModules();
 try {
   const contracts = await import(pathToFileURL(path.join(outDir, "contracts.js")).href);
   const client = await import(pathToFileURL(path.join(outDir, "engineClient.js")).href);
+  const formatters = await import(pathToFileURL(path.join(outDir, "formatters.js")).href);
 
   await runTest("1. Zero silent fallback on network failure (throws EngineApiError)", async () => {
     const failingFetch = async () => {
@@ -350,10 +351,13 @@ try {
       currency: "INR",
       billing_unit_label: "audio_minute",
       monthly_billable_units: "50000",
+      successful_workload_units_monthly: "50000",
       peak_concurrent_streams: 6,
       required_precision: "FP8",
       comparable_baseline_monthly: "150000.00",
       comparable_baseline_unit_rate: "3.0000",
+      baseline_total_cost: "150000.00",
+      baseline_cost_per_successful_unit: "3.0000",
       baseline_is_confirmed_invoice: false,
       evaluated_options: [
         {
@@ -369,6 +373,8 @@ try {
           facility_load_kw: null,
           client_monthly_cost: "125000.00",
           client_unit_cost: "2.5000",
+          cost_per_successful_unit: "2.5000",
+          uncertainty_fraction: "0.150000",
           estimated_savings_vs_baseline_monthly: "25000.00",
           estimated_savings_vs_baseline_fraction: "0.166667",
           risk_flags: [],
@@ -379,8 +385,15 @@ try {
       recommended_option_id: "opt_ext",
       recommended_option_label: "External API",
       recommended_option_type: "EXTERNAL_API",
+      recommended_alternative_total_cost: "125000.00",
+      recommended_cost_per_successful_unit: "2.5000",
+      recommended_savings_or_additional_expenditure: "25000.00",
+      recommended_savings_percentage: "16.67",
       recommendation_rationale: "External API wins.",
       vendor_neutral_external_api_preferred: true,
+      cost_sensitivity: [],
+      evidence_register: [],
+      recommendation_limitations: ["Indicative only."],
       markdown_brief_l2: "# Brief",
       governance: {
         mathematical_validation: "PASSED",
@@ -404,7 +417,67 @@ try {
     const l2Csv = contracts.formatComputeAuditCsv(mockL2);
     assert.equal(/internal_delivery_cost_monthly/.test(l2Csv), false);
     assert.match(l2Csv, /client_monthly_cost/);
+    assert.match(l2Csv, /cost_per_successful_unit/);
     assert.match(l2Csv, /125000\.00/);
+  });
+
+  await runTest("11. Phase 5 Browser Storage Hardening: sanitizeScenarioEntryForBrowserStorage strips ALL L4 Founder confidential fields", async () => {
+    const sampleL4 = client.computeUnverifiedLocalDemo(
+      contracts.INITIAL_E0_FIXTURE,
+      "L4_CONFIDENTIAL_FOUNDER"
+    );
+    const l4Entry = {
+      id: "scenario-l4-secret",
+      savedAtUtc: "2026-12-01T00:00:00Z",
+      form: contracts.INITIAL_E0_FIXTURE,
+      summary: {
+        ...sampleL4,
+        disclosureTier: "L4_CONFIDENTIAL_FOUNDER",
+        rentalCostMonthly: 331600,
+        fullDeliveryCostMonthly: 471600,
+        unitDeliveryCost: 0.786,
+        grossMarginMonthly: 157200,
+        achievedMarginPct: 25,
+        costBreakdown: [
+          {
+            cost_id: "gpu_rental",
+            category: "GPU_RENTAL_ALL_IN",
+            description: "Confidential vendor GPU rental",
+            monthly_amount: "331600.00",
+            includes_power: true,
+            evidence_grade: "E0",
+          },
+        ],
+      },
+    };
+
+    const sanitized = formatters.sanitizeScenarioEntryForBrowserStorage(l4Entry);
+
+    // Every L4 confidential field MUST be stripped
+    assert.equal(sanitized.summary.disclosureTier, "L2_CUSTOMER_AUTHORIZED");
+    assert.equal(sanitized.summary.fullDeliveryCostMonthly, null);
+    assert.equal(sanitized.summary.unitDeliveryCost, null);
+    assert.equal(sanitized.summary.grossMarginMonthly, null);
+    assert.equal(sanitized.summary.achievedMarginPct, null);
+    assert.equal(sanitized.summary.rentalCostMonthly, null);
+    assert.deepEqual(sanitized.summary.costBreakdown, []);
+
+    // Pure helper: original in-memory L4 object MUST remain intact for active session
+    assert.equal(l4Entry.summary.fullDeliveryCostMonthly, 471600);
+    assert.equal(l4Entry.summary.grossMarginMonthly, 157200);
+    assert.equal(l4Entry.summary.costBreakdown.length, 1);
+
+    // Client-safe fields preserved
+    assert.equal(sanitized.summary.sellingPriceMonthly, l4Entry.summary.sellingPriceMonthly);
+    assert.equal(sanitized.summary.scenarioName, l4Entry.summary.scenarioName);
+
+    // Verify serialized JSON contains zero L4 financial figures or internal descriptions
+    const serialized = JSON.stringify(sanitized);
+    assert.equal(serialized.includes("L4_CONFIDENTIAL_FOUNDER"), false);
+    assert.equal(serialized.includes("471600"), false);
+    assert.equal(serialized.includes("157200"), false);
+    assert.equal(serialized.includes("331600"), false);
+    assert.equal(serialized.includes("Confidential vendor GPU rental"), false);
   });
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });

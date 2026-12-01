@@ -86,6 +86,63 @@ class AuditOptionType(StrEnum):
     COLOCATION_POD = "COLOCATION_POD"
 
 
+class AuditPerformanceRequirements(StrictModel):
+    """Workload performance, availability, residency, and redundancy requirements."""
+
+    max_p95_latency_ms: Decimal | None = Field(
+        default=None,
+        gt=0,
+        description="Optional maximum acceptable p95 inference latency in milliseconds.",
+    )
+    target_availability_fraction: Decimal = Field(
+        default=Decimal("0.995"),
+        gt=0,
+        le=Decimal("1"),
+        description="Minimum required availability fraction (0 < target <= 1).",
+    )
+    data_residency_requirement: str = Field(
+        default="India onshore (indicative)",
+        min_length=1,
+        description="Data residency / sovereign boundary requirement.",
+    )
+    required_redundancy_mode: RedundancyMode | None = Field(
+        default=None,
+        description="Optional required hardware redundancy topology.",
+    )
+
+    @field_validator("max_p95_latency_ms", "target_availability_fraction", mode="before")
+    @classmethod
+    def _coerce_dec(cls, v: object) -> Decimal | None:
+        if v is None:
+            return None
+        return to_decimal(v)  # type: ignore[arg-type]
+
+
+class AuditSensitivityPoint(StrictModel):
+    """Deterministic exact-Decimal cost sensitivity point for the recommended option."""
+
+    cost_multiplier: Decimal
+    shock_label: str
+    alternative_total_cost: Decimal
+    cost_per_successful_unit: Decimal
+    savings_or_additional_expenditure: Decimal
+    savings_percentage: Decimal
+    favorable_vs_baseline: bool
+
+
+class AuditEvidenceEntry(StrictModel):
+    """Structured client-safe evidence and uncertainty register entry."""
+
+    item_id: str
+    category: str
+    label: str
+    evidence_grade: EvidenceGrade
+    source_id: str | None = None
+    uncertainty_fraction: Decimal
+    verified: bool
+    notes: str
+
+
 class AuditCandidateOption(StrictModel):
     """Single candidate compute alternative (External API, GPU Rental, or Colocation Pod)."""
 
@@ -101,6 +158,12 @@ class AuditCandidateOption(StrictModel):
     )
     evidence_grade: EvidenceGrade = Field(default=EvidenceGrade.E0)
     source_id: str | None = Field(default=None)
+    uncertainty_fraction: Decimal = Field(
+        default=Decimal("0.15"),
+        ge=0,
+        le=Decimal("1"),
+        description="Indicative uncertainty band fraction (0 <= u <= 1) for this option's estimates.",
+    )
     risk_notes: list[str] = Field(
         default_factory=list,
         description="Optional client-safe latency, residency, or operational risk notes.",
@@ -151,6 +214,7 @@ class AuditCandidateOption(StrictModel):
     additional_cost_items: list[CostLineItem] = Field(default_factory=list)
 
     @field_validator(
+        "uncertainty_fraction",
         "api_unit_rate",
         "api_fixed_monthly_fee",
         "streams_per_gpu_at_sla",
@@ -227,9 +291,28 @@ class ComputeEconomicsAuditInput(StrictModel):
         min_length=1, description="e.g. 'audio_minute', '1M_tokens', 'image_1k'."
     )
     monthly_billable_units: Decimal = Field(ge=0, description="Modelled monthly billable volume (>= 0).")
+    successful_workload_units_monthly: Decimal | None = Field(
+        default=None,
+        ge=0,
+        description="Optional successful delivered workload units/month (<= monthly_billable_units; defaults to monthly_billable_units).",
+    )
     peak_concurrent_streams: int = Field(ge=0, description="Peak simultaneous streams/requests (>= 0).")
     required_precision: PrecisionFormat
     customer_baseline: CustomerBaseline
+    baseline_cost_components: list[CostLineItem] = Field(
+        default_factory=list,
+        description="Optional disaggregated baseline cost components; must reconcile to customer_baseline.projected_equivalent_monthly within 0.01.",
+    )
+    baseline_uncertainty_fraction: Decimal = Field(
+        default=Decimal("0.15"),
+        ge=0,
+        le=Decimal("1"),
+        description="Indicative uncertainty band fraction (0 <= u <= 1) for baseline and demand inputs.",
+    )
+    performance_and_availability_requirements: AuditPerformanceRequirements | None = Field(
+        default=None,
+        description="Optional performance, availability SLA, residency, and redundancy requirements.",
+    )
     tscl_target_margin_fraction: Decimal = Field(
         ge=0,
         lt=Decimal("1"),
@@ -238,9 +321,21 @@ class ComputeEconomicsAuditInput(StrictModel):
     demand_evidence_grade: EvidenceGrade = Field(default=EvidenceGrade.E0)
     candidate_options: list[AuditCandidateOption] = Field(min_length=1, max_length=8)
 
-    @field_validator("monthly_billable_units", "tscl_target_margin_fraction", mode="before")
+    @field_validator(
+        "monthly_billable_units",
+        "tscl_target_margin_fraction",
+        "baseline_uncertainty_fraction",
+        mode="before",
+    )
     @classmethod
     def _coerce_dec(cls, v: object) -> Decimal:
+        return to_decimal(v)  # type: ignore[arg-type]
+
+    @field_validator("successful_workload_units_monthly", mode="before")
+    @classmethod
+    def _coerce_opt_dec(cls, v: object) -> Decimal | None:
+        if v is None:
+            return None
         return to_decimal(v)  # type: ignore[arg-type]
 
     @model_validator(mode="after")
@@ -250,6 +345,45 @@ class ComputeEconomicsAuditInput(StrictModel):
                 f"Currency mismatch: audit currency {self.currency.value} != "
                 f"customer_baseline currency {self.customer_baseline.currency.value}."
             )
+        if (
+            self.successful_workload_units_monthly is not None
+            and self.successful_workload_units_monthly > self.monthly_billable_units
+        ):
+            raise ValueError(
+                f"Invalid workload units: successful_workload_units_monthly ({self.successful_workload_units_monthly}) "
+                f"cannot exceed monthly_billable_units ({self.monthly_billable_units})."
+            )
+
+        if self.baseline_cost_components:
+            b_ids = [item.cost_id for item in self.baseline_cost_components]
+            if len(b_ids) != len(set(b_ids)):
+                raise ValueError(
+                    "Duplicate cost_id detected in baseline_cost_components; double-counting is prohibited."
+                )
+            has_power_inclusive = any(
+                item.includes_power and item.monthly_amount > 0
+                for item in self.baseline_cost_components
+            )
+            has_direct_elec = any(
+                item.category == CostCategory.ELECTRICITY_DIRECT and item.monthly_amount > 0
+                for item in self.baseline_cost_components
+            )
+            if has_power_inclusive and has_direct_elec:
+                raise ValueError(
+                    "Duplicate power cost detected in baseline_cost_components: contains both a "
+                    "power-inclusive item (includes_power=True) and a positive ELECTRICITY_DIRECT item."
+                )
+            comp_sum = quantize_money(
+                sum((item.monthly_amount for item in self.baseline_cost_components), Decimal("0"))
+            )
+            baseline_total = quantize_money(self.customer_baseline.projected_equivalent_monthly)
+            if abs(comp_sum - baseline_total) > Decimal("0.01"):
+                raise ValueError(
+                    f"Baseline cost component accounting reconciliation failed: sum of "
+                    f"baseline_cost_components ({comp_sum}) differs from "
+                    f"customer_baseline.projected_equivalent_monthly ({baseline_total}) by more than 0.01."
+                )
+
         option_ids = [opt.option_id for opt in self.candidate_options]
         if len(option_ids) != len(set(option_ids)):
             raise ValueError("Duplicate option_id detected in candidate_options; option_ids must be unique.")
@@ -281,6 +415,8 @@ class AuditOptionEvaluationL4(StrictModel):
     internal_delivery_cost_monthly: Decimal | None = None
     proposed_client_monthly_cost: Decimal | None = None
     cost_per_delivered_unit: Decimal | None = None
+    cost_per_successful_unit: Decimal | None = None
+    uncertainty_fraction: Decimal = Field(default=Decimal("0.150000"))
     estimated_savings_vs_baseline_monthly: Decimal | None = None
     estimated_savings_vs_baseline_fraction: Decimal | None = None
     risk_flags: list[str] = Field(default_factory=list)
@@ -306,6 +442,8 @@ class AuditOptionEvaluationL2(StrictModel):
     facility_load_kw: Decimal | None = None
     client_monthly_cost: Decimal | None = None
     client_unit_cost: Decimal | None = None
+    cost_per_successful_unit: Decimal | None = None
+    uncertainty_fraction: Decimal = Field(default=Decimal("0.150000"))
     estimated_savings_vs_baseline_monthly: Decimal | None = None
     estimated_savings_vs_baseline_fraction: Decimal | None = None
     risk_flags: list[str] = Field(default_factory=list)
@@ -322,18 +460,28 @@ class ComputeEconomicsAuditClientReportL2(StrictModel):
     currency: Currency
     billing_unit_label: str
     monthly_billable_units: Decimal
+    successful_workload_units_monthly: Decimal
     peak_concurrent_streams: int
     required_precision: PrecisionFormat
     comparable_baseline_monthly: Decimal
     comparable_baseline_unit_rate: Decimal
+    baseline_total_cost: Decimal
+    baseline_cost_per_successful_unit: Decimal
     baseline_is_confirmed_invoice: bool
     evaluated_options: list[AuditOptionEvaluationL2]
     feasible_option_count: int
     recommended_option_id: str | None
     recommended_option_label: str | None
     recommended_option_type: AuditOptionType | None
+    recommended_alternative_total_cost: Decimal | None
+    recommended_cost_per_successful_unit: Decimal | None
+    recommended_savings_or_additional_expenditure: Decimal | None
+    recommended_savings_percentage: Decimal | None
     recommendation_rationale: str
     vendor_neutral_external_api_preferred: bool
+    cost_sensitivity: list[AuditSensitivityPoint]
+    evidence_register: list[AuditEvidenceEntry]
+    recommendation_limitations: list[str]
     markdown_brief_l2: str
     governance: ValidationGateStatus
     audit: AuditRecord
@@ -349,10 +497,13 @@ class ComputeEconomicsAuditResultL4(StrictModel):
     currency: Currency
     billing_unit_label: str
     monthly_billable_units: Decimal
+    successful_workload_units_monthly: Decimal
     peak_concurrent_streams: int
     required_precision: PrecisionFormat
     comparable_baseline_monthly: Decimal
     comparable_baseline_unit_rate: Decimal
+    baseline_total_cost: Decimal
+    baseline_cost_per_successful_unit: Decimal
     baseline_is_confirmed_invoice: bool
     tscl_target_margin_fraction: Decimal
     evaluated_options: list[AuditOptionEvaluationL4]
@@ -360,13 +511,28 @@ class ComputeEconomicsAuditResultL4(StrictModel):
     recommended_option_id: str | None
     recommended_option_label: str | None
     recommended_option_type: AuditOptionType | None
+    recommended_alternative_total_cost: Decimal | None
+    recommended_cost_per_successful_unit: Decimal | None
+    recommended_savings_or_additional_expenditure: Decimal | None
+    recommended_savings_percentage: Decimal | None
     recommendation_rationale: str
     vendor_neutral_external_api_preferred: bool
+    cost_sensitivity: list[AuditSensitivityPoint]
+    evidence_register: list[AuditEvidenceEntry]
+    recommendation_limitations: list[str]
     markdown_brief_l2: str
     production_commitment_authorized: bool = False
     capex_commitment_authorized: bool = False
     governance: ValidationGateStatus
     audit: AuditRecord
+
+
+_AUDIT_SENSITIVITY_SHOCKS: tuple[tuple[Decimal, str], ...] = (
+    (Decimal("0.85"), "-15% favorable"),
+    (Decimal("1.00"), "Base (100%)"),
+    (Decimal("1.15"), "+15% adverse"),
+    (Decimal("1.30"), "+30% severe shock"),
+)
 
 
 def _min_evidence(grades: list[EvidenceGrade]) -> EvidenceGrade:
@@ -380,6 +546,169 @@ def _format_pct(fraction: Decimal) -> str:
     return f"{pct}%"
 
 
+def _cost_per_unit(total_cost: Decimal, units: Decimal) -> Decimal:
+    if units > 0:
+        return quantize_rate(total_cost / units)
+    return quantize_rate(Decimal("0"))
+
+
+def _build_cost_sensitivity(
+    *,
+    recommended_total_cost: Decimal | None,
+    baseline_total_cost: Decimal,
+    successful_units: Decimal,
+) -> list[AuditSensitivityPoint]:
+    """Build deterministic exact-Decimal cost sensitivity points for the recommended option."""
+    if recommended_total_cost is None:
+        return []
+    points: list[AuditSensitivityPoint] = []
+    for mult, label in _AUDIT_SENSITIVITY_SHOCKS:
+        alt_cost = quantize_money(recommended_total_cost * mult)
+        alt_unit = _cost_per_unit(alt_cost, successful_units)
+        savings = quantize_money(baseline_total_cost - alt_cost)
+        savings_pct = (
+            quantize_money((savings / baseline_total_cost) * Decimal("100"))
+            if baseline_total_cost > 0
+            else quantize_money(Decimal("0"))
+        )
+        points.append(
+            AuditSensitivityPoint(
+                cost_multiplier=quantize_money(mult),
+                shock_label=label,
+                alternative_total_cost=alt_cost,
+                cost_per_successful_unit=alt_unit,
+                savings_or_additional_expenditure=savings,
+                savings_percentage=savings_pct,
+                favorable_vs_baseline=savings > 0,
+            )
+        )
+    return points
+
+
+def _build_evidence_register(
+    *,
+    inp: ComputeEconomicsAuditInput,
+    successful_units: Decimal,
+    ranked_evals: list[AuditOptionEvaluationL4],
+) -> list[AuditEvidenceEntry]:
+    """Build a strictly client-safe evidence and uncertainty register (zero L4 vendor/cost leaks)."""
+    entries: list[AuditEvidenceEntry] = []
+    base_unc = quantize_ratio(inp.baseline_uncertainty_fraction)
+
+    entries.append(
+        AuditEvidenceEntry(
+            item_id="demand",
+            category="demand",
+            label=f"{inp.workload_domain.value} Monthly Demand ({inp.monthly_billable_units} {inp.billing_unit_label})",
+            evidence_grade=inp.demand_evidence_grade,
+            source_id=None,
+            uncertainty_fraction=base_unc,
+            verified=EVIDENCE_RANK[inp.demand_evidence_grade] >= EVIDENCE_RANK[EvidenceGrade.E3],
+            notes=(
+                f"Successful units/mo: {successful_units} {inp.billing_unit_label}; "
+                f"peak streams: {inp.peak_concurrent_streams}; precision: {inp.required_precision.value}."
+            ),
+        )
+    )
+
+    entries.append(
+        AuditEvidenceEntry(
+            item_id="baseline",
+            category="baseline",
+            label="Customer Comparable Baseline",
+            evidence_grade=inp.customer_baseline.evidence_grade,
+            source_id=inp.customer_baseline.source_id,
+            uncertainty_fraction=base_unc,
+            verified=EVIDENCE_RANK[inp.customer_baseline.evidence_grade] >= EVIDENCE_RANK[EvidenceGrade.E3],
+            notes=(
+                "Confirmed customer invoice baseline."
+                if inp.customer_baseline.baseline_is_confirmed_invoice
+                else "Unconfirmed baseline estimate; invoice verification required."
+            ),
+        )
+    )
+
+    for comp in inp.baseline_cost_components:
+        entries.append(
+            AuditEvidenceEntry(
+                item_id=f"baseline_component:{comp.cost_id}",
+                category="baseline_cost_component",
+                label=comp.description,
+                evidence_grade=comp.evidence_grade,
+                source_id=comp.source_id,
+                uncertainty_fraction=base_unc,
+                verified=EVIDENCE_RANK[comp.evidence_grade] >= EVIDENCE_RANK[EvidenceGrade.E3],
+                notes=f"Category: {comp.category.value}; includes_power={comp.includes_power}.",
+            )
+        )
+
+    opt_by_id = {opt.option_id: opt for opt in inp.candidate_options}
+    for ev in ranked_evals:
+        opt = opt_by_id[ev.option_id]
+        entries.append(
+            AuditEvidenceEntry(
+                item_id=f"option:{ev.option_id}",
+                category="candidate_option",
+                label=ev.option_label,
+                evidence_grade=ev.lowest_evidence_grade,
+                source_id=opt.source_id,
+                uncertainty_fraction=ev.uncertainty_fraction,
+                verified=EVIDENCE_RANK[ev.lowest_evidence_grade] >= EVIDENCE_RANK[EvidenceGrade.E3],
+                notes=(
+                    f"Architecture: {ev.option_type.value}; "
+                    f"status={'FEASIBLE' if ev.feasible else 'INFEASIBLE'}."
+                ),
+            )
+        )
+
+    return entries
+
+
+def _build_recommendation_limitations(
+    *,
+    inp: ComputeEconomicsAuditInput,
+    lowest_grade: EvidenceGrade,
+    feasible_count: int,
+) -> list[str]:
+    """Construct explicit non-empty governance and methodology limitations."""
+    limitations: list[str] = []
+    if EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E3]:
+        limitations.append(
+            f"Relies on unverified / synthetic assumptions (lowest evidence grade {lowest_grade.value} < E3); "
+            "all figures are indicative decision-support estimates only."
+        )
+    limitations.append(
+        "Candidate infrastructure pricing, throughput at SLA, and reliability assumptions remain "
+        "subject to >= E3 commercial quote and E4 empirical benchmark verification."
+    )
+    if not inp.customer_baseline.baseline_is_confirmed_invoice:
+        limitations.append(
+            "Comparable customer baseline is not backed by a confirmed invoice; estimated variance vs baseline is indicative."
+        )
+    if inp.performance_and_availability_requirements is not None:
+        req = inp.performance_and_availability_requirements
+        latency_part = (
+            f"p95 latency <= {req.max_p95_latency_ms} ms, "
+            if req.max_p95_latency_ms is not None
+            else ""
+        )
+        limitations.append(
+            f"Target SLA constraints ({latency_part}availability >= {quantize_ratio(req.target_availability_fraction)}, "
+            f"residency: {req.data_residency_requirement}) require load-test and legal sign-off prior to migration."
+        )
+    if feasible_count == 0:
+        limitations.append(
+            "Zero candidate options passed engineering and availability feasibility screening under current constraints."
+        )
+    limitations.append(
+        "This audit output does NOT constitute a binding commercial quote, guaranteed savings claim, or SLA commitment."
+    )
+    limitations.append(
+        "Founder approval remains PENDING; zero production commitment or CAPEX authorization is granted."
+    )
+    return limitations
+
+
 def _render_markdown_brief_l2(
     *,
     audit_id: str,
@@ -388,17 +717,26 @@ def _render_markdown_brief_l2(
     currency: Currency,
     billing_unit_label: str,
     monthly_billable_units: Decimal,
+    successful_workload_units_monthly: Decimal,
     peak_concurrent_streams: int,
     required_precision: PrecisionFormat,
     comparable_baseline_monthly: Decimal,
     comparable_baseline_unit_rate: Decimal,
+    baseline_cost_per_successful_unit: Decimal,
     baseline_is_confirmed_invoice: bool,
     options_l2: list[AuditOptionEvaluationL2],
     recommended_option_id: str | None,
     recommended_option_label: str | None,
     recommended_option_type: AuditOptionType | None,
+    recommended_alternative_total_cost: Decimal | None,
+    recommended_cost_per_successful_unit: Decimal | None,
+    recommended_savings_or_additional_expenditure: Decimal | None,
+    recommended_savings_percentage: Decimal | None,
     recommendation_rationale: str,
     vendor_neutral_external_api_preferred: bool,
+    cost_sensitivity: list[AuditSensitivityPoint],
+    evidence_register: list[AuditEvidenceEntry],
+    recommendation_limitations: list[str],
     governance: ValidationGateStatus,
     audit: AuditRecord,
 ) -> str:
@@ -409,7 +747,7 @@ def _render_markdown_brief_l2(
         f"- **Audit ID:** `{audit_id}`",
         f"- **Workload Domain:** `{workload_domain.value}`",
         f"- **Disclosure Tier:** `{DisclosureTier.L2_CUSTOMER_AUTHORIZED.value}`",
-        f"- **Billing Unit / Monthly Volume:** `{monthly_billable_units}` `{billing_unit_label}` ({peak_concurrent_streams} peak concurrent streams, `{required_precision.value}`)",
+        f"- **Billing Unit / Monthly Volume:** `{monthly_billable_units}` `{billing_unit_label}` (`{successful_workload_units_monthly}` successful units/mo, {peak_concurrent_streams} peak concurrent streams, `{required_precision.value}`)",
         f"- **Currency:** `{currency.value}`",
         f"- **Engine Provenance:** `tscl_engine v{audit.engine_version}` · SHA-256 `{audit.input_sha256[:16]}`",
         "",
@@ -426,25 +764,54 @@ def _render_markdown_brief_l2(
             ]
         )
 
+    rec_cost_str = (
+        f"`{recommended_alternative_total_cost} {currency.value}/mo`"
+        if recommended_alternative_total_cost is not None
+        else "N/A"
+    )
+    rec_succ_str = (
+        f"`{recommended_cost_per_successful_unit} {currency.value}/{billing_unit_label}`"
+        if recommended_cost_per_successful_unit is not None
+        else "N/A"
+    )
+    if (
+        recommended_savings_or_additional_expenditure is not None
+        and recommended_savings_percentage is not None
+    ):
+        rec_var_str = (
+            f"`{recommended_savings_or_additional_expenditure} {currency.value}/mo` "
+            f"(`{recommended_savings_percentage}%`)"
+        )
+    else:
+        rec_var_str = "N/A"
+
     lines.extend(
         [
             "## 1. Executive Recommendation (Vendor-Neutral)",
             "",
             f"- **Recommended Option:** {recommended_option_label or 'None (no feasible architecture)'}"
-            + (f" (`{recommended_option_id}` · `{recommended_option_type.value}`)" if recommended_option_id and recommended_option_type else ""),
+            + (
+                f" (`{recommended_option_id}` · `{recommended_option_type.value}`)"
+                if recommended_option_id and recommended_option_type
+                else ""
+            ),
+            f"- **Recommended Alternative Total Cost:** {rec_cost_str}",
+            f"- **Cost per Successful Unit:** {rec_succ_str}",
+            f"- **Indicative Savings / Additional Expenditure vs Baseline:** {rec_var_str}",
             f"- **External API Preferred (Vendor-Neutral Check):** `{'YES' if vendor_neutral_external_api_preferred else 'NO'}`",
             f"- **Decision Rationale:** {recommendation_rationale}",
             "",
             "## 2. Comparable Baseline Reference",
             "",
             f"- **Comparable Monthly Baseline:** `{comparable_baseline_monthly} {currency.value}/mo`",
-            f"- **Comparable Unit Rate:** `{comparable_baseline_unit_rate} {currency.value}/{billing_unit_label}`",
+            f"- **Comparable Delivered Unit Rate:** `{comparable_baseline_unit_rate} {currency.value}/{billing_unit_label}`",
+            f"- **Baseline Cost per Successful Unit:** `{baseline_cost_per_successful_unit} {currency.value}/{billing_unit_label}`",
             f"- **Baseline Invoice Verified:** `{'CONFIRMED_INVOICE' if baseline_is_confirmed_invoice else 'UNCONFIRMED_ESTIMATE'}`",
             "",
             "## 3. Side-by-Side Compute Alternatives",
             "",
-            f"| Rank | Option | Type | Feasible | GPUs / Servers | Facility kW | Est. Client Monthly ({currency.value}) | Est. Unit Cost ({currency.value}/{billing_unit_label}) | Est. Savings vs Baseline | Evidence |",
-            "| :---: | :--- | :--- | :---: | :---: | :---: | ---: | ---: | ---: | :---: |",
+            f"| Rank | Option | Type | Feasible | GPUs / Servers | Facility kW | Est. Client Monthly ({currency.value}) | Cost / Successful Unit ({currency.value}/{billing_unit_label}) | Est. Savings vs Baseline | Uncertainty | Evidence |",
+            "| :---: | :--- | :--- | :---: | :---: | :---: | ---: | ---: | ---: | :---: | :---: |",
         ]
     )
 
@@ -458,7 +825,9 @@ def _render_markdown_brief_l2(
         )
         kw_str = f"{opt.facility_load_kw}" if opt.facility_load_kw is not None else "Included / N/A"
         mo_str = f"{opt.client_monthly_cost}" if opt.client_monthly_cost is not None else "—"
-        unit_str = f"{opt.client_unit_cost}" if opt.client_unit_cost is not None else "—"
+        succ_unit_str = (
+            f"{opt.cost_per_successful_unit}" if opt.cost_per_successful_unit is not None else "—"
+        )
         if (
             opt.estimated_savings_vs_baseline_monthly is not None
             and opt.estimated_savings_vs_baseline_fraction is not None
@@ -466,8 +835,9 @@ def _render_markdown_brief_l2(
             sav_str = f"{opt.estimated_savings_vs_baseline_monthly} ({_format_pct(opt.estimated_savings_vs_baseline_fraction)})"
         else:
             sav_str = "—"
+        unc_str = f"±{_format_pct(opt.uncertainty_fraction)}"
         lines.append(
-            f"| {rank_str} | {opt.option_label} (`{opt.option_id}`) | `{opt.option_type.value}` | {feas_str} | {hw_str} | {kw_str} | {mo_str} | {unit_str} | {sav_str} | `{opt.lowest_evidence_grade.value}` |"
+            f"| {rank_str} | {opt.option_label} (`{opt.option_id}`) | `{opt.option_type.value}` | {feas_str} | {hw_str} | {kw_str} | {mo_str} | {succ_unit_str} | {sav_str} | {unc_str} | `{opt.lowest_evidence_grade.value}` |"
         )
 
     lines.extend(["", "## 4. Engineering Feasibility & Risk Assessment", ""])
@@ -483,9 +853,45 @@ def _render_markdown_brief_l2(
             lines.append("- No additional engineering or operational risk flags recorded.")
         lines.append("")
 
+    lines.extend(["## 5. Cost Sensitivity Analysis", ""])
+    if cost_sensitivity:
+        lines.extend(
+            [
+                f"| Shock Scenario | Multiplier | Alternative Total Cost ({currency.value}) | Cost / Successful Unit ({currency.value}/{billing_unit_label}) | Savings / Additional Expenditure ({currency.value}) | Savings % | Favorable vs Baseline |",
+                "| :--- | :---: | ---: | ---: | ---: | ---: | :---: |",
+            ]
+        )
+        for pt in cost_sensitivity:
+            lines.append(
+                f"| {pt.shock_label} | `{pt.cost_multiplier}x` | {pt.alternative_total_cost} | {pt.cost_per_successful_unit} | {pt.savings_or_additional_expenditure} | {pt.savings_percentage}% | `{'YES' if pt.favorable_vs_baseline else 'NO'}` |"
+            )
+    else:
+        lines.append("- Cost sensitivity table omitted (no feasible recommended option).")
+    lines.append("")
+
     lines.extend(
         [
-            "## 5. Governance & Release Gates",
+            "## 6. Evidence Register",
+            "",
+            "| Item | Category | Evidence Grade | Verified (>= E3) | Uncertainty | Source | Notes |",
+            "| :--- | :--- | :---: | :---: | :---: | :--- | :--- |",
+        ]
+    )
+    for entry in evidence_register:
+        src = f"`{entry.source_id}`" if entry.source_id else "—"
+        lines.append(
+            f"| {entry.label} (`{entry.item_id}`) | `{entry.category}` | `{entry.evidence_grade.value}` | `{'YES' if entry.verified else 'NO'}` | ±{_format_pct(entry.uncertainty_fraction)} | {src} | {entry.notes} |"
+        )
+    lines.append("")
+
+    lines.extend(["## 7. Recommendation Limitations", ""])
+    for lim in recommendation_limitations:
+        lines.append(f"- {lim}")
+    lines.append("")
+
+    lines.extend(
+        [
+            "## 8. Governance & Release Gates",
             "",
             f"- **Mathematical Validation:** `{governance.mathematical_validation.value}`",
             f"- **Engineering Validation:** `{governance.engineering_validation.value}`",
@@ -521,6 +927,8 @@ def _project_option_l2(ev: AuditOptionEvaluationL4) -> AuditOptionEvaluationL2:
         facility_load_kw=power.total_facility_load_kw if power is not None else None,
         client_monthly_cost=offer.proposed_monthly_price if offer is not None else None,
         client_unit_cost=offer.proposed_unit_price if offer is not None else None,
+        cost_per_successful_unit=ev.cost_per_successful_unit,
+        uncertainty_fraction=ev.uncertainty_fraction,
         estimated_savings_vs_baseline_monthly=(
             offer.estimated_customer_savings_monthly if offer is not None else None
         ),
@@ -535,6 +943,7 @@ def _project_option_l2(ev: AuditOptionEvaluationL4) -> AuditOptionEvaluationL2:
 def _evaluate_option(
     inp: ComputeEconomicsAuditInput,
     opt: AuditCandidateOption,
+    successful_units: Decimal,
 ) -> tuple[AuditOptionEvaluationL4, list[EvidenceGrade], list[EvidenceGrade], list[str], list[str]]:
     """Evaluate a single candidate option reusing real tscl_engine sub-engines."""
     eng_grades: list[EvidenceGrade] = [inp.demand_evidence_grade]
@@ -552,6 +961,8 @@ def _evaluate_option(
 
     warnings: list[str] = []
     risk_flags: list[str] = list(opt.risk_notes)
+    opt_uncertainty = quantize_ratio(opt.uncertainty_fraction)
+    perf_req = inp.performance_and_availability_requirements
 
     if opt.option_type == AuditOptionType.EXTERNAL_API:
         assert opt.api_unit_rate is not None
@@ -599,6 +1010,18 @@ def _evaluate_option(
         lowest_grade = _min_evidence(eng_grades + com_grades)
         if inp.monthly_billable_units == 0:
             risk_flags.append("Zero modelled monthly demand; per-unit cost reported as 0.0000.")
+        elif successful_units == 0:
+            risk_flags.append(
+                "Zero successful workload units modelled; cost_per_successful_unit reported as 0.0000."
+            )
+        if (
+            perf_req is not None
+            and perf_req.max_p95_latency_ms is not None
+            and EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E4]
+        ):
+            risk_flags.append(
+                f"Latency target ({perf_req.max_p95_latency_ms} ms p95) requires empirical load-test verification (>= E4)."
+            )
         if EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E3]:
             risk_flags.append(
                 f"Indicative only: relies on unverified inputs (lowest evidence grade: {lowest_grade.value}; requires >= E3)."
@@ -607,6 +1030,8 @@ def _evaluate_option(
             risk_flags.append(
                 "Estimated monthly spend is at or above the supplied comparable customer baseline."
             )
+
+        cost_per_successful = _cost_per_unit(pricing_res.selling_price_monthly, successful_units)
 
         ev = AuditOptionEvaluationL4(
             option_id=opt.option_id,
@@ -623,6 +1048,8 @@ def _evaluate_option(
             internal_delivery_cost_monthly=pricing_res.full_delivery_cost_monthly,
             proposed_client_monthly_cost=pricing_res.selling_price_monthly,
             cost_per_delivered_unit=pricing_res.selling_unit_price,
+            cost_per_successful_unit=cost_per_successful,
+            uncertainty_fraction=opt_uncertainty,
             estimated_savings_vs_baseline_monthly=pricing_res.customer_savings_monthly,
             estimated_savings_vs_baseline_fraction=pricing_res.customer_savings_fraction,
             risk_flags=risk_flags,
@@ -662,9 +1089,38 @@ def _evaluate_option(
     sizing = size_gpu_capacity(opt.candidate_gpu, wl)
     warnings.extend(sizing.audit.warnings)
 
-    if not sizing.feasible:
+    infeasibility_reasons = list(sizing.infeasibility_reasons)
+    sla_infeasible = False
+    if perf_req is not None:
+        if opt.availability_fraction < perf_req.target_availability_fraction:
+            sla_infeasible = True
+            sla_msg = (
+                f"Availability SLA breach: option availability {quantize_ratio(opt.availability_fraction)} "
+                f"is below required target_availability_fraction {quantize_ratio(perf_req.target_availability_fraction)}."
+            )
+            infeasibility_reasons.append(sla_msg)
+            risk_flags.append(sla_msg)
+        if (
+            perf_req.required_redundancy_mode is not None
+            and opt.redundancy_mode != perf_req.required_redundancy_mode
+        ):
+            risk_flags.append(
+                f"Redundancy mode mismatch: option uses {opt.redundancy_mode.value}, "
+                f"whereas requirements specify {perf_req.required_redundancy_mode.value}."
+            )
+
+    if not sizing.feasible or sla_infeasible:
         lowest_grade = _min_evidence(eng_grades + com_grades)
-        risk_flags.append("Physically infeasible under current precision, MIG, or VRAM constraints.")
+        if not sizing.feasible:
+            risk_flags.append("Physically infeasible under current precision, MIG, or VRAM constraints.")
+        if (
+            perf_req is not None
+            and perf_req.max_p95_latency_ms is not None
+            and EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E4]
+        ):
+            risk_flags.append(
+                f"Latency target ({perf_req.max_p95_latency_ms} ms p95) requires empirical load-test verification (>= E4)."
+            )
         if EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E3]:
             risk_flags.append(
                 f"Indicative only: relies on unverified inputs (lowest evidence grade: {lowest_grade.value}; requires >= E3)."
@@ -675,7 +1131,7 @@ def _evaluate_option(
             option_type=opt.option_type,
             provider_label=opt.provider_label,
             feasible=False,
-            infeasibility_reasons=list(sizing.infeasibility_reasons),
+            infeasibility_reasons=infeasibility_reasons,
             compute_sizing=sizing,
             rental_economics=None,
             power_economics=None,
@@ -684,6 +1140,8 @@ def _evaluate_option(
             internal_delivery_cost_monthly=None,
             proposed_client_monthly_cost=None,
             cost_per_delivered_unit=None,
+            cost_per_successful_unit=None,
+            uncertainty_fraction=opt_uncertainty,
             estimated_savings_vs_baseline_monthly=None,
             estimated_savings_vs_baseline_fraction=None,
             risk_flags=risk_flags,
@@ -770,6 +1228,10 @@ def _evaluate_option(
     warnings.extend(pricing_res.audit.warnings)
 
     lowest_grade = _min_evidence(eng_grades + com_grades)
+    if inp.monthly_billable_units > 0 and successful_units == 0:
+        risk_flags.append(
+            "Zero successful workload units modelled; cost_per_successful_unit reported as 0.0000."
+        )
     if inp.peak_concurrent_streams > 0 and sizing.achieved_utilization_fraction < Decimal("0.35"):
         util_pct = quantize_money(sizing.achieved_utilization_fraction * Decimal("100"))
         risk_flags.append(
@@ -781,6 +1243,14 @@ def _evaluate_option(
         )
     if power_res is not None and any("Thermal derating active" in w for w in power_res.audit.warnings):
         risk_flags.append("Thermal derating active at modelled ambient temperature (PUE penalty applied).")
+    if (
+        perf_req is not None
+        and perf_req.max_p95_latency_ms is not None
+        and EVIDENCE_RANK[lowest_grade] < EVIDENCE_RANK[EvidenceGrade.E4]
+    ):
+        risk_flags.append(
+            f"Latency target ({perf_req.max_p95_latency_ms} ms p95) requires empirical load-test verification (>= E4)."
+        )
     if not pricing_res.is_customer_savings_positive:
         risk_flags.append(
             "Proposed client monthly price is at or above the supplied comparable customer baseline."
@@ -789,6 +1259,8 @@ def _evaluate_option(
         risk_flags.append(
             f"Indicative only: relies on unverified inputs (lowest evidence grade: {lowest_grade.value}; requires >= E3)."
         )
+
+    cost_per_successful = _cost_per_unit(pricing_res.selling_price_monthly, successful_units)
 
     ev = AuditOptionEvaluationL4(
         option_id=opt.option_id,
@@ -805,6 +1277,8 @@ def _evaluate_option(
         internal_delivery_cost_monthly=pricing_res.full_delivery_cost_monthly,
         proposed_client_monthly_cost=pricing_res.selling_price_monthly,
         cost_per_delivered_unit=pricing_res.selling_unit_price,
+        cost_per_successful_unit=cost_per_successful,
+        uncertainty_fraction=opt_uncertainty,
         estimated_savings_vs_baseline_monthly=pricing_res.customer_savings_monthly,
         estimated_savings_vs_baseline_fraction=pricing_res.customer_savings_fraction,
         risk_flags=risk_flags,
@@ -817,17 +1291,29 @@ def run_compute_economics_audit(
     inp: ComputeEconomicsAuditInput,
 ) -> ComputeEconomicsAuditResultL4:
     """Execute the vendor-neutral AI Compute Economics Audit across all candidate options."""
+    successful_units = (
+        inp.successful_workload_units_monthly
+        if inp.successful_workload_units_monthly is not None
+        else inp.monthly_billable_units
+    )
+
     evaluations: list[AuditOptionEvaluationL4] = []
     all_eng_grades: list[EvidenceGrade] = [inp.demand_evidence_grade]
-    all_com_grades: list[EvidenceGrade] = [inp.customer_baseline.evidence_grade]
+    all_com_grades: list[EvidenceGrade] = [
+        inp.customer_baseline.evidence_grade,
+        *[item.evidence_grade for item in inp.baseline_cost_components],
+    ]
     all_source_ids: list[str] = []
     all_warnings: list[str] = []
 
     if inp.customer_baseline.source_id:
         all_source_ids.append(inp.customer_baseline.source_id)
+    for item in inp.baseline_cost_components:
+        if item.source_id:
+            all_source_ids.append(item.source_id)
 
     for opt in inp.candidate_options:
-        ev, eng_g, com_g, src_ids, warns = _evaluate_option(inp, opt)
+        ev, eng_g, com_g, src_ids, warns = _evaluate_option(inp, opt, successful_units)
         evaluations.append(ev)
         all_eng_grades.extend(eng_g)
         all_com_grades.extend(com_g)
@@ -863,6 +1349,9 @@ def run_compute_economics_audit(
     else:
         baseline_unit_rate = quantize_rate(Decimal("0"))
 
+    baseline_total_cost = baseline_monthly
+    baseline_cost_per_successful = _cost_per_unit(baseline_total_cost, successful_units)
+
     feasible_count = len(feasible_evals)
     extra_blockers: list[str] = []
 
@@ -873,11 +1362,15 @@ def run_compute_economics_audit(
         recommended_id: str | None = None
         recommended_label: str | None = None
         recommended_type: AuditOptionType | None = None
+        rec_total_cost: Decimal | None = None
+        rec_cost_per_successful: Decimal | None = None
+        rec_savings_or_exp: Decimal | None = None
+        rec_savings_pct: Decimal | None = None
         ext_api_preferred = False
         rationale = (
             "No evaluated compute option passed engineering feasibility screening under the supplied "
-            "precision, VRAM, MIG, and concurrency constraints. Re-specify candidate GPU classes, "
-            "enable tensor parallelism where architecturally valid, or include an External API option."
+            "precision, VRAM, MIG, availability SLA, and concurrency constraints. Re-specify candidate "
+            "GPU classes, enable tensor parallelism where architecturally valid, or include an External API option."
         )
         extra_blockers.append("Zero feasible compute alternatives identified under current workload constraints.")
         math_ok = False
@@ -886,6 +1379,18 @@ def run_compute_economics_audit(
         recommended_id = winner.option_id
         recommended_label = winner.option_label
         recommended_type = winner.option_type
+        rec_total_cost = winner.proposed_client_monthly_cost
+        rec_cost_per_successful = winner.cost_per_successful_unit
+        if rec_total_cost is not None:
+            rec_savings_or_exp = quantize_money(baseline_total_cost - rec_total_cost)
+            rec_savings_pct = (
+                quantize_money((rec_savings_or_exp / baseline_total_cost) * Decimal("100"))
+                if baseline_total_cost > 0
+                else quantize_money(Decimal("0"))
+            )
+        else:
+            rec_savings_or_exp = None
+            rec_savings_pct = None
         ext_api_preferred = winner.option_type == AuditOptionType.EXTERNAL_API
         math_ok = True
 
@@ -901,7 +1406,7 @@ def run_compute_economics_audit(
                 if ev.option_type != AuditOptionType.EXTERNAL_API
             ]
             infeas_note = (
-                f" Dedicated alternatives ({', '.join(infeasible_dedicated)}) also failed physical feasibility checks."
+                f" Dedicated alternatives ({', '.join(infeasible_dedicated)}) also failed engineering or SLA feasibility checks."
                 if infeasible_dedicated
                 else ""
             )
@@ -924,6 +1429,23 @@ def run_compute_economics_audit(
                 extra_blockers.append(
                     "Top-ranked feasible option does not deliver positive savings below the supplied comparable baseline."
                 )
+
+    cost_sensitivity = _build_cost_sensitivity(
+        recommended_total_cost=rec_total_cost,
+        baseline_total_cost=baseline_total_cost,
+        successful_units=successful_units,
+    )
+    evidence_register = _build_evidence_register(
+        inp=inp,
+        successful_units=successful_units,
+        ranked_evals=ranked_evals,
+    )
+    overall_lowest_grade = _min_evidence(all_eng_grades + all_com_grades)
+    recommendation_limitations = _build_recommendation_limitations(
+        inp=inp,
+        lowest_grade=overall_lowest_grade,
+        feasible_count=feasible_count,
+    )
 
     governance = evaluate_governance_gates(
         math_ok=math_ok,
@@ -952,17 +1474,26 @@ def run_compute_economics_audit(
         currency=inp.currency,
         billing_unit_label=inp.billing_unit_label,
         monthly_billable_units=inp.monthly_billable_units,
+        successful_workload_units_monthly=successful_units,
         peak_concurrent_streams=inp.peak_concurrent_streams,
         required_precision=inp.required_precision,
         comparable_baseline_monthly=baseline_monthly,
         comparable_baseline_unit_rate=baseline_unit_rate,
+        baseline_cost_per_successful_unit=baseline_cost_per_successful,
         baseline_is_confirmed_invoice=inp.customer_baseline.baseline_is_confirmed_invoice,
         options_l2=options_l2,
         recommended_option_id=recommended_id,
         recommended_option_label=recommended_label,
         recommended_option_type=recommended_type,
+        recommended_alternative_total_cost=rec_total_cost,
+        recommended_cost_per_successful_unit=rec_cost_per_successful,
+        recommended_savings_or_additional_expenditure=rec_savings_or_exp,
+        recommended_savings_percentage=rec_savings_pct,
         recommendation_rationale=rationale,
         vendor_neutral_external_api_preferred=ext_api_preferred,
+        cost_sensitivity=cost_sensitivity,
+        evidence_register=evidence_register,
+        recommendation_limitations=recommendation_limitations,
         governance=governance,
         audit=audit_l2_for_brief,
     )
@@ -974,10 +1505,13 @@ def run_compute_economics_audit(
         currency=inp.currency,
         billing_unit_label=inp.billing_unit_label,
         monthly_billable_units=inp.monthly_billable_units,
+        successful_workload_units_monthly=successful_units,
         peak_concurrent_streams=inp.peak_concurrent_streams,
         required_precision=inp.required_precision,
         comparable_baseline_monthly=baseline_monthly,
         comparable_baseline_unit_rate=baseline_unit_rate,
+        baseline_total_cost=baseline_total_cost,
+        baseline_cost_per_successful_unit=baseline_cost_per_successful,
         baseline_is_confirmed_invoice=inp.customer_baseline.baseline_is_confirmed_invoice,
         tscl_target_margin_fraction=quantize_ratio(inp.tscl_target_margin_fraction),
         evaluated_options=ranked_evals,
@@ -985,8 +1519,15 @@ def run_compute_economics_audit(
         recommended_option_id=recommended_id,
         recommended_option_label=recommended_label,
         recommended_option_type=recommended_type,
+        recommended_alternative_total_cost=rec_total_cost,
+        recommended_cost_per_successful_unit=rec_cost_per_successful,
+        recommended_savings_or_additional_expenditure=rec_savings_or_exp,
+        recommended_savings_percentage=rec_savings_pct,
         recommendation_rationale=rationale,
         vendor_neutral_external_api_preferred=ext_api_preferred,
+        cost_sensitivity=cost_sensitivity,
+        evidence_register=evidence_register,
+        recommendation_limitations=recommendation_limitations,
         markdown_brief_l2=markdown_brief_l2,
         production_commitment_authorized=False,
         capex_commitment_authorized=False,
@@ -1024,18 +1565,28 @@ def project_compute_audit_l2_report(
         currency=result.currency,
         billing_unit_label=result.billing_unit_label,
         monthly_billable_units=result.monthly_billable_units,
+        successful_workload_units_monthly=result.successful_workload_units_monthly,
         peak_concurrent_streams=result.peak_concurrent_streams,
         required_precision=result.required_precision,
         comparable_baseline_monthly=result.comparable_baseline_monthly,
         comparable_baseline_unit_rate=result.comparable_baseline_unit_rate,
+        baseline_total_cost=result.baseline_total_cost,
+        baseline_cost_per_successful_unit=result.baseline_cost_per_successful_unit,
         baseline_is_confirmed_invoice=result.baseline_is_confirmed_invoice,
         evaluated_options=[_project_option_l2(ev) for ev in result.evaluated_options],
         feasible_option_count=result.feasible_option_count,
         recommended_option_id=result.recommended_option_id,
         recommended_option_label=result.recommended_option_label,
         recommended_option_type=result.recommended_option_type,
+        recommended_alternative_total_cost=result.recommended_alternative_total_cost,
+        recommended_cost_per_successful_unit=result.recommended_cost_per_successful_unit,
+        recommended_savings_or_additional_expenditure=result.recommended_savings_or_additional_expenditure,
+        recommended_savings_percentage=result.recommended_savings_percentage,
         recommendation_rationale=result.recommendation_rationale,
         vendor_neutral_external_api_preferred=result.vendor_neutral_external_api_preferred,
+        cost_sensitivity=[pt.model_copy() for pt in result.cost_sensitivity],
+        evidence_register=[entry.model_copy() for entry in result.evidence_register],
+        recommendation_limitations=list(result.recommendation_limitations),
         markdown_brief_l2=result.markdown_brief_l2,
         governance=result.governance,
         audit=l2_audit,

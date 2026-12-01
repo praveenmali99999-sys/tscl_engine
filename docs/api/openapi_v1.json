@@ -694,6 +694,21 @@
             ],
             "title": "Source Id"
           },
+          "uncertainty_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Uncertainty Fraction",
+            "description": "Indicative uncertainty band fraction (0 <= u <= 1) for this option's estimates.",
+            "default": "0.15"
+          },
           "risk_notes": {
             "items": {
               "type": "string"
@@ -1002,6 +1017,61 @@
         "title": "AuditCandidateOption",
         "description": "Single candidate compute alternative (External API, GPU Rental, or Colocation Pod)."
       },
+      "AuditEvidenceEntry": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "uncertainty_fraction": {
+            "type": "string",
+            "title": "Uncertainty Fraction"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "category",
+          "label",
+          "evidence_grade",
+          "uncertainty_fraction",
+          "verified",
+          "notes"
+        ],
+        "title": "AuditEvidenceEntry",
+        "description": "Structured client-safe evidence and uncertainty register entry."
+      },
       "AuditOptionEvaluationL2": {
         "properties": {
           "option_id": {
@@ -1102,6 +1172,22 @@
               }
             ],
             "title": "Client Unit Cost"
+          },
+          "cost_per_successful_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Successful Unit"
+          },
+          "uncertainty_fraction": {
+            "type": "string",
+            "title": "Uncertainty Fraction",
+            "default": "0.150000"
           },
           "estimated_savings_vs_baseline_monthly": {
             "anyOf": [
@@ -1270,6 +1356,22 @@
             ],
             "title": "Cost Per Delivered Unit"
           },
+          "cost_per_successful_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Successful Unit"
+          },
+          "uncertainty_fraction": {
+            "type": "string",
+            "title": "Uncertainty Fraction",
+            "default": "0.150000"
+          },
           "estimated_savings_vs_baseline_monthly": {
             "anyOf": [
               {
@@ -1326,6 +1428,63 @@
         "title": "AuditOptionType",
         "description": "Vendor-neutral compute architecture alternatives evaluated side-by-side."
       },
+      "AuditPerformanceRequirements": {
+        "properties": {
+          "max_p95_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max P95 Latency Ms",
+            "description": "Optional maximum acceptable p95 inference latency in milliseconds."
+          },
+          "target_availability_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Availability Fraction",
+            "description": "Minimum required availability fraction (0 < target <= 1).",
+            "default": "0.995"
+          },
+          "data_residency_requirement": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Data Residency Requirement",
+            "description": "Data residency / sovereign boundary requirement.",
+            "default": "India onshore (indicative)"
+          },
+          "required_redundancy_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RedundancyMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional required hardware redundancy topology."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AuditPerformanceRequirements",
+        "description": "Workload performance, availability, residency, and redundancy requirements."
+      },
       "AuditRecord": {
         "properties": {
           "engine_version": {
@@ -1381,6 +1540,51 @@
         ],
         "title": "AuditRecord",
         "description": "Immutable provenance record attached to every engine calculation output."
+      },
+      "AuditSensitivityPoint": {
+        "properties": {
+          "cost_multiplier": {
+            "type": "string",
+            "title": "Cost Multiplier"
+          },
+          "shock_label": {
+            "type": "string",
+            "title": "Shock Label"
+          },
+          "alternative_total_cost": {
+            "type": "string",
+            "title": "Alternative Total Cost"
+          },
+          "cost_per_successful_unit": {
+            "type": "string",
+            "title": "Cost Per Successful Unit"
+          },
+          "savings_or_additional_expenditure": {
+            "type": "string",
+            "title": "Savings Or Additional Expenditure"
+          },
+          "savings_percentage": {
+            "type": "string",
+            "title": "Savings Percentage"
+          },
+          "favorable_vs_baseline": {
+            "type": "boolean",
+            "title": "Favorable Vs Baseline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cost_multiplier",
+          "shock_label",
+          "alternative_total_cost",
+          "cost_per_successful_unit",
+          "savings_or_additional_expenditure",
+          "savings_percentage",
+          "favorable_vs_baseline"
+        ],
+        "title": "AuditSensitivityPoint",
+        "description": "Deterministic exact-Decimal cost sensitivity point for the recommended option."
       },
       "AuthSessionResponse": {
         "properties": {
@@ -1443,6 +1647,10 @@
             "type": "string",
             "title": "Monthly Billable Units"
           },
+          "successful_workload_units_monthly": {
+            "type": "string",
+            "title": "Successful Workload Units Monthly"
+          },
           "peak_concurrent_streams": {
             "type": "integer",
             "title": "Peak Concurrent Streams"
@@ -1457,6 +1665,14 @@
           "comparable_baseline_unit_rate": {
             "type": "string",
             "title": "Comparable Baseline Unit Rate"
+          },
+          "baseline_total_cost": {
+            "type": "string",
+            "title": "Baseline Total Cost"
+          },
+          "baseline_cost_per_successful_unit": {
+            "type": "string",
+            "title": "Baseline Cost Per Successful Unit"
           },
           "baseline_is_confirmed_invoice": {
             "type": "boolean",
@@ -1505,6 +1721,50 @@
               }
             ]
           },
+          "recommended_alternative_total_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Alternative Total Cost"
+          },
+          "recommended_cost_per_successful_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Cost Per Successful Unit"
+          },
+          "recommended_savings_or_additional_expenditure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Savings Or Additional Expenditure"
+          },
+          "recommended_savings_percentage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Savings Percentage"
+          },
           "recommendation_rationale": {
             "type": "string",
             "title": "Recommendation Rationale"
@@ -1512,6 +1772,27 @@
           "vendor_neutral_external_api_preferred": {
             "type": "boolean",
             "title": "Vendor Neutral External Api Preferred"
+          },
+          "cost_sensitivity": {
+            "items": {
+              "$ref": "#/components/schemas/AuditSensitivityPoint"
+            },
+            "type": "array",
+            "title": "Cost Sensitivity"
+          },
+          "evidence_register": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEvidenceEntry"
+            },
+            "type": "array",
+            "title": "Evidence Register"
+          },
+          "recommendation_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recommendation Limitations"
           },
           "markdown_brief_l2": {
             "type": "string",
@@ -1533,18 +1814,28 @@
           "currency",
           "billing_unit_label",
           "monthly_billable_units",
+          "successful_workload_units_monthly",
           "peak_concurrent_streams",
           "required_precision",
           "comparable_baseline_monthly",
           "comparable_baseline_unit_rate",
+          "baseline_total_cost",
+          "baseline_cost_per_successful_unit",
           "baseline_is_confirmed_invoice",
           "evaluated_options",
           "feasible_option_count",
           "recommended_option_id",
           "recommended_option_label",
           "recommended_option_type",
+          "recommended_alternative_total_cost",
+          "recommended_cost_per_successful_unit",
+          "recommended_savings_or_additional_expenditure",
+          "recommended_savings_percentage",
           "recommendation_rationale",
           "vendor_neutral_external_api_preferred",
+          "cost_sensitivity",
+          "evidence_register",
+          "recommendation_limitations",
           "markdown_brief_l2",
           "governance",
           "audit"
@@ -1591,6 +1882,22 @@
             "title": "Monthly Billable Units",
             "description": "Modelled monthly billable volume (>= 0)."
           },
+          "successful_workload_units_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Successful Workload Units Monthly",
+            "description": "Optional successful delivered workload units/month (<= monthly_billable_units; defaults to monthly_billable_units)."
+          },
           "peak_concurrent_streams": {
             "type": "integer",
             "minimum": 0.0,
@@ -1602,6 +1909,40 @@
           },
           "customer_baseline": {
             "$ref": "#/components/schemas/CustomerBaseline"
+          },
+          "baseline_cost_components": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineItem-Input"
+            },
+            "type": "array",
+            "title": "Baseline Cost Components",
+            "description": "Optional disaggregated baseline cost components; must reconcile to customer_baseline.projected_equivalent_monthly within 0.01."
+          },
+          "baseline_uncertainty_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Baseline Uncertainty Fraction",
+            "description": "Indicative uncertainty band fraction (0 <= u <= 1) for baseline and demand inputs.",
+            "default": "0.15"
+          },
+          "performance_and_availability_requirements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditPerformanceRequirements"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional performance, availability SLA, residency, and redundancy requirements."
           },
           "tscl_target_margin_fraction": {
             "anyOf": [
@@ -1677,6 +2018,10 @@
             "type": "string",
             "title": "Monthly Billable Units"
           },
+          "successful_workload_units_monthly": {
+            "type": "string",
+            "title": "Successful Workload Units Monthly"
+          },
           "peak_concurrent_streams": {
             "type": "integer",
             "title": "Peak Concurrent Streams"
@@ -1691,6 +2036,14 @@
           "comparable_baseline_unit_rate": {
             "type": "string",
             "title": "Comparable Baseline Unit Rate"
+          },
+          "baseline_total_cost": {
+            "type": "string",
+            "title": "Baseline Total Cost"
+          },
+          "baseline_cost_per_successful_unit": {
+            "type": "string",
+            "title": "Baseline Cost Per Successful Unit"
           },
           "baseline_is_confirmed_invoice": {
             "type": "boolean",
@@ -1743,6 +2096,50 @@
               }
             ]
           },
+          "recommended_alternative_total_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Alternative Total Cost"
+          },
+          "recommended_cost_per_successful_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Cost Per Successful Unit"
+          },
+          "recommended_savings_or_additional_expenditure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Savings Or Additional Expenditure"
+          },
+          "recommended_savings_percentage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Savings Percentage"
+          },
           "recommendation_rationale": {
             "type": "string",
             "title": "Recommendation Rationale"
@@ -1750,6 +2147,27 @@
           "vendor_neutral_external_api_preferred": {
             "type": "boolean",
             "title": "Vendor Neutral External Api Preferred"
+          },
+          "cost_sensitivity": {
+            "items": {
+              "$ref": "#/components/schemas/AuditSensitivityPoint"
+            },
+            "type": "array",
+            "title": "Cost Sensitivity"
+          },
+          "evidence_register": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEvidenceEntry"
+            },
+            "type": "array",
+            "title": "Evidence Register"
+          },
+          "recommendation_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recommendation Limitations"
           },
           "markdown_brief_l2": {
             "type": "string",
@@ -1781,10 +2199,13 @@
           "currency",
           "billing_unit_label",
           "monthly_billable_units",
+          "successful_workload_units_monthly",
           "peak_concurrent_streams",
           "required_precision",
           "comparable_baseline_monthly",
           "comparable_baseline_unit_rate",
+          "baseline_total_cost",
+          "baseline_cost_per_successful_unit",
           "baseline_is_confirmed_invoice",
           "tscl_target_margin_fraction",
           "evaluated_options",
@@ -1792,8 +2213,15 @@
           "recommended_option_id",
           "recommended_option_label",
           "recommended_option_type",
+          "recommended_alternative_total_cost",
+          "recommended_cost_per_successful_unit",
+          "recommended_savings_or_additional_expenditure",
+          "recommended_savings_percentage",
           "recommendation_rationale",
           "vendor_neutral_external_api_preferred",
+          "cost_sensitivity",
+          "evidence_register",
+          "recommendation_limitations",
           "markdown_brief_l2",
           "governance",
           "audit"

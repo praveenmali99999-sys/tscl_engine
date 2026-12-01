@@ -39,7 +39,10 @@ from tscl_engine.core import (
 )
 from tscl_engine.workflows import (
     AuditCandidateOption,
+    AuditEvidenceEntry,
     AuditOptionType,
+    AuditPerformanceRequirements,
+    AuditSensitivityPoint,
     ComputeEconomicsAuditInput,
     WorkloadDomain,
     project_compute_audit_l2_report,
@@ -747,3 +750,279 @@ def test_zero_float_calls_in_src_tscl_engine_and_version_unchanged() -> None:
                 elif isinstance(node.func, ast.Attribute) and node.func.attr == "float":
                     violations.append(f"{py_file.relative_to(src_root)}:{node.lineno}")
     assert violations == [], f"Forbidden float() calls found in src/tscl_engine: {violations}"
+
+
+# ---------------------------------------------------------------------------
+# 4. TSCL-DEV-011 Phase 4: Complete Audit MVP Inputs & Outputs
+# ---------------------------------------------------------------------------
+
+
+def test_phase4_baseline_cost_components_reconciliation_and_validation() -> None:
+    base = _high_volume_voice_audit_input()
+
+    # Valid reconciled baseline components (1,200,000 + 300,000 = 1,500,000)
+    reconciled_components = [
+        CostLineItem(
+            cost_id="base_api_spend",
+            category=CostCategory.EXTERNAL_API_FEES,
+            description="Current external speech API invoices",
+            monthly_amount=Decimal("1200000.00"),
+            includes_power=False,
+            evidence_grade=EvidenceGrade.E3,
+            source_id="SRC-INV-001",
+        ),
+        CostLineItem(
+            cost_id="base_telecom",
+            category=CostCategory.BANDWIDTH_TELECOM,
+            description="Current PSTN / SIP routing charges",
+            monthly_amount=Decimal("300000.00"),
+            includes_power=False,
+            evidence_grade=EvidenceGrade.E2,
+            source_id="SRC-INV-002",
+        ),
+    ]
+    reconciled = base.model_copy(update={"baseline_cost_components": reconciled_components})
+    res = run_compute_economics_audit(reconciled)
+
+    comp_entries = [
+        e for e in res.evidence_register if e.category == "baseline_cost_component"
+    ]
+    assert len(comp_entries) == 2
+    assert comp_entries[0].item_id == "baseline_component:base_api_spend"
+    assert comp_entries[0].verified is True
+    assert comp_entries[0].source_id == "SRC-INV-001"
+    assert comp_entries[1].item_id == "baseline_component:base_telecom"
+    assert comp_entries[1].verified is False
+    assert "SRC-INV-001" in res.audit.source_ids
+    assert "SRC-INV-002" in res.audit.source_ids
+
+    # Mismatched sum (> 0.01) -> ValueError locally & HTTP 422 on API
+    bad_components = [
+        CostLineItem(
+            cost_id="base_api_only",
+            category=CostCategory.EXTERNAL_API_FEES,
+            description="Incomplete baseline",
+            monthly_amount=Decimal("1400000.00"),
+            includes_power=False,
+            evidence_grade=EvidenceGrade.E0,
+        )
+    ]
+    with pytest.raises(ValueError, match="reconciliation failed"):
+        ComputeEconomicsAuditInput(
+            **{
+                **base.model_dump(),
+                "baseline_cost_components": [c.model_dump() for c in bad_components],
+            }
+        )
+
+    client = _make_secured_client()
+    bad_payload = base.model_dump(mode="json")
+    bad_payload["baseline_cost_components"] = [c.model_dump(mode="json") for c in bad_components]
+    r_l4 = client.post(
+        "/api/v1/workflows/compute-economics-audit",
+        json=bad_payload,
+        headers={"Authorization": f"Bearer {TEST_FOUNDER_TOKEN}"},
+    )
+    assert r_l4.status_code == 422
+    assert "reconciliation failed" in r_l4.text
+
+    r_l2 = client.post(
+        "/api/v1/workflows/compute-economics-audit/client-report-l2",
+        json=bad_payload,
+    )
+    assert r_l2.status_code == 422
+    assert "reconciliation" not in r_l2.text.lower()
+
+    # Duplicate cost_id rejected
+    dup_components = [
+        reconciled_components[0],
+        reconciled_components[1].model_copy(update={"cost_id": "base_api_spend"}),
+    ]
+    with pytest.raises(ValueError, match="Duplicate cost_id"):
+        ComputeEconomicsAuditInput(
+            **{
+                **base.model_dump(),
+                "baseline_cost_components": [c.model_dump() for c in dup_components],
+            }
+        )
+
+    # Duplicate power cost rejected in baseline_cost_components
+    dup_power_components = [
+        CostLineItem(
+            cost_id="base_colo_allin",
+            category=CostCategory.COLOCATION_SPACE_POWER,
+            description="Existing colocation with power included",
+            monthly_amount=Decimal("1200000.00"),
+            includes_power=True,
+            evidence_grade=EvidenceGrade.E0,
+        ),
+        CostLineItem(
+            cost_id="base_elec",
+            category=CostCategory.ELECTRICITY_DIRECT,
+            description="Duplicate electricity bill",
+            monthly_amount=Decimal("300000.00"),
+            includes_power=False,
+            evidence_grade=EvidenceGrade.E0,
+        ),
+    ]
+    with pytest.raises(ValueError, match="Duplicate power cost"):
+        ComputeEconomicsAuditInput(
+            **{
+                **base.model_dump(),
+                "baseline_cost_components": [c.model_dump() for c in dup_power_components],
+            }
+        )
+
+
+def test_phase4_successful_workload_units_increases_cost_per_successful_unit() -> None:
+    base = _high_volume_voice_audit_input()
+
+    # Default (None) equals monthly_billable_units
+    default_res = run_compute_economics_audit(base)
+    assert default_res.successful_workload_units_monthly == Decimal("600000")
+    assert default_res.baseline_total_cost == Decimal("1500000.00")
+    assert default_res.baseline_cost_per_successful_unit == Decimal("2.5000")
+    assert default_res.recommended_alternative_total_cost == Decimal("628800.00")
+    assert default_res.recommended_cost_per_successful_unit == Decimal("1.0480")
+    assert default_res.recommended_savings_or_additional_expenditure == Decimal("871200.00")
+    assert default_res.recommended_savings_percentage == Decimal("58.08")
+
+    # 10% failed / retried calls -> 540,000 successful units out of 600,000 billable units
+    partial_inp = base.model_copy(
+        update={"successful_workload_units_monthly": Decimal("540000")}
+    )
+    partial_res = run_compute_economics_audit(partial_inp)
+    assert partial_res.successful_workload_units_monthly == Decimal("540000")
+    # 1,500,000 / 540,000 = 2.777777... -> 2.7778
+    assert partial_res.baseline_cost_per_successful_unit == Decimal("2.7778")
+    # 628,800 / 540,000 = 1.164444... -> 1.1644 (> 1.0480 delivered unit cost)
+    assert partial_res.recommended_cost_per_successful_unit == Decimal("1.1644")
+    assert partial_res.evaluated_options[0].cost_per_delivered_unit == Decimal("1.0480")
+    assert partial_res.evaluated_options[0].cost_per_successful_unit == Decimal("1.1644")
+    assert (
+        partial_res.recommended_cost_per_successful_unit
+        > default_res.recommended_cost_per_successful_unit
+    )
+
+    # Exceeding monthly_billable_units must raise ValueError
+    with pytest.raises(ValueError, match="cannot exceed monthly_billable_units"):
+        ComputeEconomicsAuditInput(
+            **{
+                **base.model_dump(),
+                "successful_workload_units_monthly": Decimal("600001"),
+            }
+        )
+
+
+def test_phase4_performance_and_availability_requirements_sla_and_redundancy() -> None:
+    base = _high_volume_voice_audit_input()
+    # Lower opt_gpu_rental_48g availability to 0.980 while requiring 0.995 and NODE_N_PLUS_1
+    modified_opts = [
+        base.candidate_options[0],
+        base.candidate_options[1].model_copy(
+            update={"availability_fraction": Decimal("0.980")}
+        ),
+        base.candidate_options[2].model_copy(
+            update={"availability_fraction": Decimal("0.999")}
+        ),
+    ]
+    inp = base.model_copy(
+        update={
+            "candidate_options": modified_opts,
+            "performance_and_availability_requirements": AuditPerformanceRequirements(
+                max_p95_latency_ms=Decimal("350"),
+                target_availability_fraction=Decimal("0.995"),
+                data_residency_requirement="India onshore (strict)",
+                required_redundancy_mode=RedundancyMode.NODE_N_PLUS_1,
+            ),
+        }
+    )
+    res = run_compute_economics_audit(inp)
+
+    gpu_48g = next(o for o in res.evaluated_options if o.option_id == "opt_gpu_rental_48g")
+    assert gpu_48g.feasible is False
+    assert gpu_48g.rank is None
+    assert any("Availability SLA breach" in r for r in gpu_48g.infeasibility_reasons)
+    assert any("Redundancy mode mismatch" in f for f in gpu_48g.risk_flags)
+
+    colo_141g = next(o for o in res.evaluated_options if o.option_id == "opt_colo_pod_141g")
+    assert colo_141g.feasible is True
+    assert any("Redundancy mode mismatch" in f for f in colo_141g.risk_flags)
+    assert any("350 ms p95" in f for f in colo_141g.risk_flags)
+    assert any("India onshore (strict)" in lim for lim in res.recommendation_limitations)
+
+
+def test_phase4_exact_decimal_cost_sensitivity_evidence_register_and_l2_isolation() -> None:
+    base = _high_volume_voice_audit_input()
+    updated_opts = [
+        base.candidate_options[0].model_copy(update={"uncertainty_fraction": Decimal("0.10")}),
+        base.candidate_options[1].model_copy(update={"uncertainty_fraction": Decimal("0.20")}),
+        base.candidate_options[2].model_copy(update={"uncertainty_fraction": Decimal("0.25")}),
+    ]
+    inp = base.model_copy(
+        update={
+            "baseline_uncertainty_fraction": Decimal("0.12"),
+            "candidate_options": updated_opts,
+        }
+    )
+    res_l4 = run_compute_economics_audit(inp)
+    res_l2 = project_compute_audit_l2_report(res_l4)
+
+    # Exact Decimal cost sensitivity across [0.85, 1.00, 1.15, 1.30]
+    assert len(res_l4.cost_sensitivity) == 4
+    assert [pt.cost_multiplier for pt in res_l4.cost_sensitivity] == [
+        Decimal("0.85"),
+        Decimal("1.00"),
+        Decimal("1.15"),
+        Decimal("1.30"),
+    ]
+    # Base (1.00): 628,800.00 -> savings 871,200.00 (58.08%)
+    base_pt = res_l4.cost_sensitivity[1]
+    assert isinstance(base_pt, AuditSensitivityPoint)
+    assert base_pt.alternative_total_cost == Decimal("628800.00")
+    assert base_pt.cost_per_successful_unit == Decimal("1.0480")
+    assert base_pt.savings_or_additional_expenditure == Decimal("871200.00")
+    assert base_pt.savings_percentage == Decimal("58.08")
+    assert base_pt.favorable_vs_baseline is True
+
+    # +30% shock: 628,800.00 * 1.30 = 817,440.00 -> savings 682,560.00 (45.50%)
+    shock_pt = res_l4.cost_sensitivity[3]
+    assert shock_pt.alternative_total_cost == Decimal("817440.00")
+    assert shock_pt.savings_or_additional_expenditure == Decimal("682560.00")
+    assert shock_pt.savings_percentage == Decimal("45.50")
+    assert shock_pt.favorable_vs_baseline is True
+
+    # L2 carries identical sensitivity, evidence register, and limitations with ZERO L4 leakage
+    assert res_l2.cost_sensitivity == res_l4.cost_sensitivity
+    assert res_l2.recommendation_limitations == res_l4.recommendation_limitations
+    assert len(res_l2.recommendation_limitations) >= 3
+    assert len(res_l2.evidence_register) == 5  # demand + baseline + 3 options
+    assert all(isinstance(e, AuditEvidenceEntry) for e in res_l2.evidence_register)
+
+    opt_entry = next(e for e in res_l2.evidence_register if e.item_id == "option:opt_gpu_rental_48g")
+    assert opt_entry.uncertainty_fraction == Decimal("0.200000")
+    assert opt_entry.verified is False
+
+    # Verify zero internal vendor names or internal costs in L2 evidence_register & markdown_brief_l2
+    l2_json = res_l2.model_dump_json()
+    for secret in (SECRET_VENDOR_LABEL, "INTERNAL-SECRET-COLO-SITE-02", "471600.00", "157200.00"):
+        assert secret not in l2_json
+        assert secret not in res_l2.markdown_brief_l2
+
+    # Verify markdown_brief_l2 contains all new Phase 4 sections
+    assert "## 5. Cost Sensitivity Analysis" in res_l2.markdown_brief_l2
+    assert "## 6. Evidence Register" in res_l2.markdown_brief_l2
+    assert "## 7. Recommendation Limitations" in res_l2.markdown_brief_l2
+    assert "Cost per Successful Unit" in res_l2.markdown_brief_l2
+
+    # Zero feasible options -> empty cost_sensitivity list and None recommendation KPIs
+    llm_inp = _enterprise_70b_llm_infeasibility_input()
+    infeas_only = llm_inp.model_copy(update={"candidate_options": [llm_inp.candidate_options[0]]})
+    infeas_res = run_compute_economics_audit(infeas_only)
+    assert infeas_res.cost_sensitivity == []
+    assert infeas_res.recommended_alternative_total_cost is None
+    assert infeas_res.recommended_cost_per_successful_unit is None
+    assert infeas_res.recommended_savings_or_additional_expenditure is None
+    assert infeas_res.recommended_savings_percentage is None
+    assert len(infeas_res.recommendation_limitations) >= 3
+

@@ -1111,6 +1111,7 @@ export interface AuditCandidateForm {
   optionType: AuditOptionType;
   providerLabel: string;
   evidenceGrade: EvidenceGrade;
+  uncertaintyFraction: number;
   riskNote: string;
 
   // EXTERNAL_API fields
@@ -1162,14 +1163,39 @@ export interface ComputeAuditForm {
   currency: CurrencyCode;
   billingUnitLabel: string;
   monthlyBillableUnits: number;
+  successfulWorkloadUnitsMonthly: number;
   peakConcurrentStreams: number;
   requiredPrecision: PrecisionFormat;
+  targetAvailabilityFraction: number;
+  maxP95LatencyMs: number | null;
+  baselineUncertaintyFraction: number;
   comparableBaselineMonthly: number;
   baselineConfirmedInvoice: boolean;
   baselineEvidenceGrade: EvidenceGrade;
   demandEvidenceGrade: EvidenceGrade;
   tsclTargetMarginFraction: number;
   candidateOptions: AuditCandidateForm[];
+}
+
+export interface ApiAuditSensitivityPoint {
+  cost_multiplier: string;
+  shock_label: string;
+  alternative_total_cost: string;
+  cost_per_successful_unit: string;
+  savings_or_additional_expenditure: string;
+  savings_percentage: string;
+  favorable_vs_baseline: boolean;
+}
+
+export interface ApiAuditEvidenceEntry {
+  item_id: string;
+  category: string;
+  label: string;
+  evidence_grade: EvidenceGrade;
+  source_id: string | null;
+  uncertainty_fraction: string;
+  verified: boolean;
+  notes: string;
 }
 
 export interface ApiAuditOptionEvaluationL2 {
@@ -1185,6 +1211,8 @@ export interface ApiAuditOptionEvaluationL2 {
   facility_load_kw: string | null;
   client_monthly_cost: string | null;
   client_unit_cost: string | null;
+  cost_per_successful_unit: string | null;
+  uncertainty_fraction: string;
   estimated_savings_vs_baseline_monthly: string | null;
   estimated_savings_vs_baseline_fraction: string | null;
   risk_flags: string[];
@@ -1207,6 +1235,8 @@ export interface ApiAuditOptionEvaluationL4 {
   internal_delivery_cost_monthly: string | null;
   proposed_client_monthly_cost: string | null;
   cost_per_delivered_unit: string | null;
+  cost_per_successful_unit: string | null;
+  uncertainty_fraction: string;
   estimated_savings_vs_baseline_monthly: string | null;
   estimated_savings_vs_baseline_fraction: string | null;
   risk_flags: string[];
@@ -1221,18 +1251,28 @@ export interface ApiComputeAuditL2Response {
   currency: CurrencyCode;
   billing_unit_label: string;
   monthly_billable_units: string;
+  successful_workload_units_monthly: string;
   peak_concurrent_streams: number;
   required_precision: PrecisionFormat;
   comparable_baseline_monthly: string;
   comparable_baseline_unit_rate: string;
+  baseline_total_cost: string;
+  baseline_cost_per_successful_unit: string;
   baseline_is_confirmed_invoice: boolean;
   evaluated_options: ApiAuditOptionEvaluationL2[];
   feasible_option_count: number;
   recommended_option_id: string | null;
   recommended_option_label: string | null;
   recommended_option_type: AuditOptionType | null;
+  recommended_alternative_total_cost: string | null;
+  recommended_cost_per_successful_unit: string | null;
+  recommended_savings_or_additional_expenditure: string | null;
+  recommended_savings_percentage: string | null;
   recommendation_rationale: string;
   vendor_neutral_external_api_preferred: boolean;
+  cost_sensitivity: ApiAuditSensitivityPoint[];
+  evidence_register: ApiAuditEvidenceEntry[];
+  recommendation_limitations: string[];
   markdown_brief_l2: string;
   governance: ApiValidationGateStatus;
   audit: ApiAuditRecord;
@@ -1246,10 +1286,13 @@ export interface ApiComputeAuditL4Response {
   currency: CurrencyCode;
   billing_unit_label: string;
   monthly_billable_units: string;
+  successful_workload_units_monthly: string;
   peak_concurrent_streams: number;
   required_precision: PrecisionFormat;
   comparable_baseline_monthly: string;
   comparable_baseline_unit_rate: string;
+  baseline_total_cost: string;
+  baseline_cost_per_successful_unit: string;
   baseline_is_confirmed_invoice: boolean;
   tscl_target_margin_fraction: string;
   evaluated_options: ApiAuditOptionEvaluationL4[];
@@ -1257,8 +1300,15 @@ export interface ApiComputeAuditL4Response {
   recommended_option_id: string | null;
   recommended_option_label: string | null;
   recommended_option_type: AuditOptionType | null;
+  recommended_alternative_total_cost: string | null;
+  recommended_cost_per_successful_unit: string | null;
+  recommended_savings_or_additional_expenditure: string | null;
+  recommended_savings_percentage: string | null;
   recommendation_rationale: string;
   vendor_neutral_external_api_preferred: boolean;
+  cost_sensitivity: ApiAuditSensitivityPoint[];
+  evidence_register: ApiAuditEvidenceEntry[];
+  recommendation_limitations: string[];
   markdown_brief_l2: string;
   production_commitment_authorized: boolean;
   capex_commitment_authorized: boolean;
@@ -1280,6 +1330,7 @@ function makeDefaultOption(patch: Partial<AuditCandidateForm>): AuditCandidateFo
     optionType: "THIRD_PARTY_GPU_RENTAL",
     providerLabel: "E0-Synthetic-Provider",
     evidenceGrade: "E0",
+    uncertaintyFraction: 0.15,
     riskNote: "",
     apiUnitRate: 2.5,
     apiFixedMonthlyFee: 0,
@@ -1332,8 +1383,12 @@ export const COMPUTE_AUDIT_E0_PRESETS: ComputeAuditPreset[] = [
       currency: "INR",
       billingUnitLabel: "audio_minute",
       monthlyBillableUnits: 600000,
+      successfulWorkloadUnitsMonthly: 600000,
       peakConcurrentStreams: 42,
       requiredPrecision: "FP8",
+      targetAvailabilityFraction: 0.995,
+      maxP95LatencyMs: 400,
+      baselineUncertaintyFraction: 0.15,
       comparableBaselineMonthly: 1500000,
       baselineConfirmedInvoice: false,
       baselineEvidenceGrade: "E0",
@@ -1418,8 +1473,12 @@ export const COMPUTE_AUDIT_E0_PRESETS: ComputeAuditPreset[] = [
       currency: "USD",
       billingUnitLabel: "1M_tokens",
       monthlyBillableUnits: 4000,
+      successfulWorkloadUnitsMonthly: 4000,
       peakConcurrentStreams: 16,
       requiredPrecision: "FP8",
+      targetAvailabilityFraction: 0.995,
+      maxP95LatencyMs: 1500,
+      baselineUncertaintyFraction: 0.15,
       comparableBaselineMonthly: 12000,
       baselineConfirmedInvoice: false,
       baselineEvidenceGrade: "E0",
@@ -1499,8 +1558,12 @@ export const COMPUTE_AUDIT_E0_PRESETS: ComputeAuditPreset[] = [
       currency: "INR",
       billingUnitLabel: "audio_minute",
       monthlyBillableUnits: 50000,
+      successfulWorkloadUnitsMonthly: 50000,
       peakConcurrentStreams: 6,
       requiredPrecision: "FP8",
+      targetAvailabilityFraction: 0.995,
+      maxP95LatencyMs: 400,
+      baselineUncertaintyFraction: 0.15,
       comparableBaselineMonthly: 150000,
       baselineConfirmedInvoice: false,
       baselineEvidenceGrade: "E0",
@@ -1584,6 +1647,45 @@ export function validateComputeAuditForm(f: ComputeAuditForm): ValidationIssue[]
   if (!Number.isFinite(f.monthlyBillableUnits) || f.monthlyBillableUnits < 0) {
     issues.push({ field: "monthlyBillableUnits", message: "Monthly billable units must be >= 0." });
   }
+  if (
+    !Number.isFinite(f.successfulWorkloadUnitsMonthly) ||
+    f.successfulWorkloadUnitsMonthly < 0 ||
+    f.successfulWorkloadUnitsMonthly > f.monthlyBillableUnits
+  ) {
+    issues.push({
+      field: "successfulWorkloadUnitsMonthly",
+      message: "Successful workload units/mo must be in [0, monthlyBillableUnits].",
+    });
+  }
+  if (
+    !Number.isFinite(f.targetAvailabilityFraction) ||
+    f.targetAvailabilityFraction <= 0 ||
+    f.targetAvailabilityFraction > 1
+  ) {
+    issues.push({
+      field: "targetAvailabilityFraction",
+      message: "Target availability SLA fraction must be in (0, 1.0].",
+    });
+  }
+  if (
+    f.maxP95LatencyMs !== null &&
+    (!Number.isFinite(f.maxP95LatencyMs) || f.maxP95LatencyMs <= 0)
+  ) {
+    issues.push({
+      field: "maxP95LatencyMs",
+      message: "Max p95 latency (ms) must be > 0 when specified.",
+    });
+  }
+  if (
+    !Number.isFinite(f.baselineUncertaintyFraction) ||
+    f.baselineUncertaintyFraction < 0 ||
+    f.baselineUncertaintyFraction > 1
+  ) {
+    issues.push({
+      field: "baselineUncertaintyFraction",
+      message: "Baseline uncertainty fraction must be in [0, 1.0].",
+    });
+  }
   if (!Number.isInteger(f.peakConcurrentStreams) || f.peakConcurrentStreams < 0) {
     issues.push({
       field: "peakConcurrentStreams",
@@ -1621,6 +1723,14 @@ export function validateComputeAuditForm(f: ComputeAuditForm): ValidationIssue[]
       issues.push({ field: "candidateOptions", message: `Duplicate option_id: "${id}".` });
     }
     seenIds.add(id);
+
+    if (
+      !Number.isFinite(opt.uncertaintyFraction) ||
+      opt.uncertaintyFraction < 0 ||
+      opt.uncertaintyFraction > 1
+    ) {
+      issues.push({ field: id, message: `Option "${id}" uncertainty fraction must be in [0, 1.0].` });
+    }
 
     if (opt.optionType === "EXTERNAL_API") {
       if (!Number.isFinite(opt.apiUnitRate) || opt.apiUnitRate < 0) {
@@ -1665,6 +1775,7 @@ export function buildComputeAuditPayload(f: ComputeAuditForm) {
     currency: f.currency,
     billing_unit_label: f.billingUnitLabel.trim(),
     monthly_billable_units: String(f.monthlyBillableUnits),
+    successful_workload_units_monthly: String(f.successfulWorkloadUnitsMonthly),
     peak_concurrent_streams: f.peakConcurrentStreams,
     required_precision: f.requiredPrecision,
     customer_baseline: {
@@ -1672,6 +1783,11 @@ export function buildComputeAuditPayload(f: ComputeAuditForm) {
       projected_equivalent_monthly: String(f.comparableBaselineMonthly),
       baseline_is_confirmed_invoice: f.baselineConfirmedInvoice,
       evidence_grade: f.baselineEvidenceGrade,
+    },
+    baseline_uncertainty_fraction: String(f.baselineUncertaintyFraction),
+    performance_and_availability_requirements: {
+      target_availability_fraction: String(f.targetAvailabilityFraction),
+      ...(f.maxP95LatencyMs !== null ? { max_p95_latency_ms: String(f.maxP95LatencyMs) } : {}),
     },
     tscl_target_margin_fraction: String(f.tsclTargetMarginFraction),
     demand_evidence_grade: f.demandEvidenceGrade,
@@ -1698,6 +1814,7 @@ export function buildComputeAuditPayload(f: ComputeAuditForm) {
           option_type: opt.optionType,
           provider_label: opt.providerLabel.trim() || "External-API-Vendor",
           evidence_grade: opt.evidenceGrade,
+          uncertainty_fraction: String(opt.uncertaintyFraction),
           risk_notes: riskNotes,
           api_unit_rate: String(opt.apiUnitRate),
           api_fixed_monthly_fee: String(opt.apiFixedMonthlyFee),
@@ -1740,6 +1857,7 @@ export function buildComputeAuditPayload(f: ComputeAuditForm) {
         option_type: opt.optionType,
         provider_label: opt.providerLabel.trim() || "E0-GPU-Provider",
         evidence_grade: opt.evidenceGrade,
+        uncertainty_fraction: String(opt.uncertaintyFraction),
         risk_notes: riskNotes,
         candidate_gpu: {
           sku_name: opt.gpuSkuName.trim(),
@@ -1798,6 +1916,8 @@ export function formatComputeAuditCsv(
     ...(isL4 ? ["internal_delivery_cost_monthly"] : []),
     "client_monthly_cost",
     "client_unit_cost",
+    "cost_per_successful_unit",
+    "uncertainty_fraction",
     "estimated_savings_vs_baseline_monthly",
     "estimated_savings_vs_baseline_fraction",
     "lowest_evidence_grade",
@@ -1824,6 +1944,8 @@ export function formatComputeAuditCsv(
         l4Opt.internal_delivery_cost_monthly ?? "",
         l4Opt.proposed_client_monthly_cost ?? "",
         l4Opt.cost_per_delivered_unit ?? "",
+        l4Opt.cost_per_successful_unit ?? "",
+        l4Opt.uncertainty_fraction,
         l4Opt.estimated_savings_vs_baseline_monthly ?? "",
         l4Opt.estimated_savings_vs_baseline_fraction ?? "",
         l4Opt.lowest_evidence_grade,
@@ -1847,6 +1969,8 @@ export function formatComputeAuditCsv(
       l2Opt.facility_load_kw ?? "",
       l2Opt.client_monthly_cost ?? "",
       l2Opt.client_unit_cost ?? "",
+      l2Opt.cost_per_successful_unit ?? "",
+      l2Opt.uncertainty_fraction,
       l2Opt.estimated_savings_vs_baseline_monthly ?? "",
       l2Opt.estimated_savings_vs_baseline_fraction ?? "",
       l2Opt.lowest_evidence_grade,

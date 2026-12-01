@@ -49,10 +49,7 @@ export default function ScenariosPage() {
   const [sensitivityError, setSensitivityError] = useState<EngineApiError | null>(null);
 
   const verifiedScenarios = useMemo(
-    () =>
-      savedScenarios.filter(
-        (s) => s.summary.feasible && s.summary.fullDeliveryCostMonthly !== null
-      ),
+    () => savedScenarios.filter((s) => s.summary.feasible),
     [savedScenarios]
   );
 
@@ -98,13 +95,21 @@ export default function ScenariosPage() {
     setComparing(true);
     setCompareError(null);
     try {
-      const pricingInputs = verifiedScenarios.map((entry) =>
-        buildPricingInputPayload(entry.form, entry.summary)
-      );
-      const res = await compareCommercialScenarios(pricingInputs, {
-        apiBaseUrl,
-        bearerToken,
-      });
+      const opts = { apiBaseUrl, bearerToken };
+      const pricingInputs = [];
+      for (const entry of verifiedScenarios) {
+        let activeSummary = entry.summary;
+        if (
+          activeSummary.fullDeliveryCostMonthly === null ||
+          activeSummary.costBreakdown.length === 0
+        ) {
+          const fresh = await runVoiceAIPilotL4(entry.form, opts);
+          activeSummary = fresh.summary;
+          upsertSavedScenario({ ...entry, summary: activeSummary });
+        }
+        pricingInputs.push(buildPricingInputPayload(entry.form, activeSummary));
+      }
+      const res = await compareCommercialScenarios(pricingInputs, opts);
       setComparison(res);
     } catch (err) {
       setComparison(null);
@@ -143,11 +148,18 @@ export default function ScenariosPage() {
     setSensitivityLoading(true);
     setSensitivityError(null);
     try {
-      const baseInput = buildPricingInputPayload(selectedEntry.form, selectedEntry.summary);
-      const res = await runSensitivityMatrix(baseInput, mults, margins, {
-        apiBaseUrl,
-        bearerToken,
-      });
+      const opts = { apiBaseUrl, bearerToken };
+      let activeSummary = selectedEntry.summary;
+      if (
+        activeSummary.fullDeliveryCostMonthly === null ||
+        activeSummary.costBreakdown.length === 0
+      ) {
+        const fresh = await runVoiceAIPilotL4(selectedEntry.form, opts);
+        activeSummary = fresh.summary;
+        upsertSavedScenario({ ...selectedEntry, summary: activeSummary });
+      }
+      const baseInput = buildPricingInputPayload(selectedEntry.form, activeSummary);
+      const res = await runSensitivityMatrix(baseInput, mults, margins, opts);
       setSensitivity(res);
     } catch (err) {
       setSensitivity(null);

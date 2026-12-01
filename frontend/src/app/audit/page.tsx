@@ -444,7 +444,35 @@ export default function ComputeEconomicsAuditPage() {
                   min={0}
                   step="any"
                   value={form.monthlyBillableUnits}
-                  onChange={(e) => updateFormField("monthlyBillableUnits", Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextUnits = Number(e.target.value);
+                    setForm((prev) => ({
+                      ...prev,
+                      monthlyBillableUnits: nextUnits,
+                      successfulWorkloadUnitsMonthly: Math.min(
+                        prev.successfulWorkloadUnitsMonthly,
+                        nextUnits
+                      ),
+                    }));
+                    setIsDirty(true);
+                  }}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="audit-successful-units">
+                  Successful Units/Mo <span className="unit-tag">&lt;= volume</span>
+                </label>
+                <input
+                  id="audit-successful-units"
+                  type="number"
+                  min={0}
+                  max={form.monthlyBillableUnits}
+                  step="any"
+                  value={form.successfulWorkloadUnitsMonthly}
+                  onChange={(e) =>
+                    updateFormField("successfulWorkloadUnitsMonthly", Number(e.target.value))
+                  }
                 />
               </div>
 
@@ -479,6 +507,60 @@ export default function ComputeEconomicsAuditPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="audit-target-availability">
+                  Target Availability SLA <span className="unit-tag">0–1.0</span>
+                </label>
+                <input
+                  id="audit-target-availability"
+                  type="number"
+                  min={0.5}
+                  max={1}
+                  step="0.001"
+                  value={form.targetAvailabilityFraction}
+                  onChange={(e) =>
+                    updateFormField("targetAvailabilityFraction", Number(e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="audit-max-p95-latency">
+                  Max p95 Latency <span className="unit-tag">ms (optional)</span>
+                </label>
+                <input
+                  id="audit-max-p95-latency"
+                  type="number"
+                  min={1}
+                  step="10"
+                  placeholder="Optional"
+                  value={form.maxP95LatencyMs ?? ""}
+                  onChange={(e) =>
+                    updateFormField(
+                      "maxP95LatencyMs",
+                      e.target.value === "" ? null : Number(e.target.value)
+                    )
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="audit-baseline-uncertainty">
+                  Baseline Uncertainty <span className="unit-tag">0–1.0</span>
+                </label>
+                <input
+                  id="audit-baseline-uncertainty"
+                  type="number"
+                  min={0}
+                  max={1}
+                  step="0.01"
+                  value={form.baselineUncertaintyFraction}
+                  onChange={(e) =>
+                    updateFormField("baselineUncertaintyFraction", Number(e.target.value))
+                  }
+                />
               </div>
 
               <div className="field">
@@ -984,12 +1066,12 @@ export default function ComputeEconomicsAuditPage() {
                 <div className="kpi teal-accent">
                   <div className="label">Recommended Client Monthly</div>
                   <div className="value" data-testid="kpi-recommended-monthly">
-                    {recommendedEval
-                      ? fmtMoney(getOptionClientMonthly(recommendedEval), result.currency)
+                    {result.recommended_alternative_total_cost !== null
+                      ? fmtMoney(result.recommended_alternative_total_cost, result.currency)
                       : "—"}
                   </div>
                   <div className="sub">
-                    Unit:{" "}
+                    Delivered Unit:{" "}
                     {recommendedEval
                       ? `${fmtRate(getOptionUnitCost(recommendedEval), result.currency)} / ${
                           result.billing_unit_label
@@ -998,48 +1080,69 @@ export default function ComputeEconomicsAuditPage() {
                   </div>
                 </div>
 
-                <div className="kpi">
-                  <div className="label">Comparable Baseline</div>
-                  <div className="value">
-                    {fmtMoney(result.comparable_baseline_monthly, result.currency)}
+                <div className="kpi teal-accent">
+                  <div className="label">Cost / Successful Unit</div>
+                  <div className="value" data-testid="kpi-cost-per-successful-unit">
+                    {result.recommended_cost_per_successful_unit !== null
+                      ? fmtRate(result.recommended_cost_per_successful_unit, result.currency)
+                      : "—"}
                   </div>
                   <div className="sub">
-                    {fmtRate(result.comparable_baseline_unit_rate, result.currency)} /{" "}
-                    {result.billing_unit_label} ·{" "}
+                    Baseline:{" "}
+                    {fmtRate(result.baseline_cost_per_successful_unit, result.currency)} /{" "}
+                    {result.billing_unit_label}
+                  </div>
+                </div>
+
+                <div className="kpi">
+                  <div className="label">Baseline Total Cost</div>
+                  <div className="value">
+                    {fmtMoney(result.baseline_total_cost, result.currency)}
+                  </div>
+                  <div className="sub">
+                    {fmtNumber(result.successful_workload_units_monthly, 0)} /{" "}
+                    {fmtNumber(result.monthly_billable_units, 0)} successful ·{" "}
                     {result.baseline_is_confirmed_invoice ? "Confirmed" : "Unconfirmed"}
                   </div>
                 </div>
 
                 <div className="kpi l4-accent">
-                  <div className="label">Indicative Monthly Savings</div>
-                  <div className="value">
-                    {recommendedEval &&
-                    recommendedEval.estimated_savings_vs_baseline_monthly !== null
-                      ? fmtMoney(
-                          recommendedEval.estimated_savings_vs_baseline_monthly,
+                  <div className="label">
+                    {result.recommended_savings_or_additional_expenditure !== null &&
+                    Number(result.recommended_savings_or_additional_expenditure) < 0
+                      ? "Additional Expenditure"
+                      : "Indicative Monthly Savings"}
+                  </div>
+                  <div
+                    className={`value ${
+                      result.recommended_savings_or_additional_expenditure !== null &&
+                      Number(result.recommended_savings_or_additional_expenditure) < 0
+                        ? "bad-text"
+                        : ""
+                    }`}
+                    data-testid="kpi-savings-or-expenditure"
+                  >
+                    {result.recommended_savings_or_additional_expenditure !== null
+                      ? `${
+                          Number(result.recommended_savings_or_additional_expenditure) > 0
+                            ? "+"
+                            : Number(result.recommended_savings_or_additional_expenditure) < 0
+                            ? "-"
+                            : ""
+                        }${fmtMoney(
+                          Math.abs(Number(result.recommended_savings_or_additional_expenditure)),
                           result.currency
-                        )
+                        )}`
                       : "—"}
                   </div>
                   <div className="sub">
-                    {recommendedEval &&
-                    recommendedEval.estimated_savings_vs_baseline_fraction !== null
-                      ? `${fmtNumber(
-                          Number(recommendedEval.estimated_savings_vs_baseline_fraction) * 100,
-                          2
-                        )}% vs baseline`
-                      : "No feasible winner"}
-                  </div>
-                </div>
-
-                <div className="kpi">
-                  <div className="label">Feasibility &amp; Volume</div>
-                  <div className="value">
-                    {result.feasible_option_count} / {result.evaluated_options.length} Feasible
-                  </div>
-                  <div className="sub">
-                    {fmtNumber(result.monthly_billable_units, 0)} {result.billing_unit_label} ·{" "}
-                    {result.peak_concurrent_streams} peak streams
+                    {result.recommended_savings_percentage !== null
+                      ? `${
+                          Number(result.recommended_savings_percentage) > 0 ? "+" : ""
+                        }${result.recommended_savings_percentage}% vs baseline (${
+                          result.feasible_option_count
+                        }/${result.evaluated_options.length} feasible)`
+                      : `No feasible winner (0/${result.evaluated_options.length} feasible)`}
                   </div>
                 </div>
               </div>
@@ -1180,8 +1283,9 @@ export default function ComputeEconomicsAuditPage() {
                         <th>Facility kW</th>
                         {isL4Result && <th>L4 Delivery Cost</th>}
                         <th>Client Monthly</th>
-                        <th>Unit Cost</th>
+                        <th>Cost / Succ. Unit</th>
                         <th>Savings vs Baseline</th>
+                        <th>Uncertainty</th>
                         <th>Evidence</th>
                       </tr>
                     </thead>
@@ -1189,7 +1293,6 @@ export default function ComputeEconomicsAuditPage() {
                       {result.evaluated_options.map((opt) => {
                         const hw = getOptionGpuInfo(opt);
                         const clientMonthly = getOptionClientMonthly(opt);
-                        const unitCost = getOptionUnitCost(opt);
                         const isWinner = opt.option_id === result.recommended_option_id;
                         const l4Delivery =
                           "internal_delivery_cost_monthly" in opt
@@ -1239,7 +1342,9 @@ export default function ComputeEconomicsAuditPage() {
                               </strong>
                             </td>
                             <td>
-                              {unitCost !== null ? fmtRate(unitCost, result.currency) : "—"}
+                              {opt.cost_per_successful_unit !== null
+                                ? fmtRate(opt.cost_per_successful_unit, result.currency)
+                                : "—"}
                             </td>
                             <td
                               className={
@@ -1259,6 +1364,7 @@ export default function ComputeEconomicsAuditPage() {
                                   )}%)`
                                 : "—"}
                             </td>
+                            <td>±{fmtNumber(Number(opt.uncertainty_fraction) * 100, 0)}%</td>
                             <td>
                               <EvidenceBadge grade={opt.lowest_evidence_grade} />
                             </td>
@@ -1319,6 +1425,147 @@ export default function ComputeEconomicsAuditPage() {
                     ))}
                   </div>
                 </div>
+              </section>
+
+              {/* Cost Sensitivity Table */}
+              <section className="card" data-testid="audit-cost-sensitivity-section">
+                <div className="card-header">
+                  <h2>Cost Sensitivity Analysis (Recommended Option)</h2>
+                  <span className="badge neutral">Exact Decimal Shock Sweep</span>
+                </div>
+                {result.cost_sensitivity.length > 0 ? (
+                  <div className="table-wrap">
+                    <table data-testid="audit-cost-sensitivity-table">
+                      <thead>
+                        <tr>
+                          <th>Shock Scenario</th>
+                          <th>Multiplier</th>
+                          <th>Alternative Monthly Cost</th>
+                          <th>Cost / Successful Unit</th>
+                          <th>Savings / Add&apos;l Expenditure</th>
+                          <th>Savings %</th>
+                          <th>vs Baseline</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {result.cost_sensitivity.map((pt) => (
+                          <tr
+                            key={pt.cost_multiplier}
+                            style={
+                              pt.cost_multiplier === "1.00"
+                                ? { background: "rgba(45, 212, 191, 0.08)" }
+                                : undefined
+                            }
+                          >
+                            <td>
+                              <strong>{pt.shock_label}</strong>
+                            </td>
+                            <td>{pt.cost_multiplier}x</td>
+                            <td>{fmtMoney(pt.alternative_total_cost, result.currency)}</td>
+                            <td>{fmtRate(pt.cost_per_successful_unit, result.currency)}</td>
+                            <td className={pt.favorable_vs_baseline ? "good-text" : "bad-text"}>
+                              {Number(pt.savings_or_additional_expenditure) > 0
+                                ? `+${fmtMoney(pt.savings_or_additional_expenditure, result.currency)}`
+                                : fmtMoney(pt.savings_or_additional_expenditure, result.currency)}
+                            </td>
+                            <td className={pt.favorable_vs_baseline ? "good-text" : "bad-text"}>
+                              {Number(pt.savings_percentage) > 0
+                                ? `+${pt.savings_percentage}%`
+                                : `${pt.savings_percentage}%`}
+                            </td>
+                            <td>
+                              <span className={`badge ${pt.favorable_vs_baseline ? "pass" : "fail"}`}>
+                                {pt.favorable_vs_baseline ? "FAVORABLE" : "ABOVE BASELINE"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="muted-xs">
+                    Cost sensitivity analysis unavailable (no feasible recommended option).
+                  </p>
+                )}
+              </section>
+
+              {/* Evidence Register Table */}
+              <section className="card" data-testid="audit-evidence-register-section">
+                <div className="card-header">
+                  <h2>Evidence &amp; Uncertainty Register ({result.evidence_register.length})</h2>
+                  <span className="badge neutral">E0–E5 Traceability</span>
+                </div>
+                <div className="table-wrap">
+                  <table data-testid="audit-evidence-register-table">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Grade</th>
+                        <th>Verified (&gt;= E3)</th>
+                        <th>Uncertainty</th>
+                        <th>Source ID</th>
+                        <th>Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.evidence_register.map((entry) => (
+                        <tr key={entry.item_id}>
+                          <td>
+                            <strong>{entry.label}</strong>
+                          </td>
+                          <td>
+                            <code>{entry.category}</code>
+                          </td>
+                          <td>
+                            <EvidenceBadge grade={entry.evidence_grade} />
+                          </td>
+                          <td>
+                            <span className={`badge ${entry.verified ? "pass" : "warn"}`}>
+                              {entry.verified ? "VERIFIED" : "UNVERIFIED"}
+                            </span>
+                          </td>
+                          <td>±{fmtNumber(Number(entry.uncertainty_fraction) * 100, 0)}%</td>
+                          <td>{entry.source_id ? <code>{entry.source_id}</code> : "—"}</td>
+                          <td className="muted-xs" style={{ fontFamily: "var(--font-sans)" }}>
+                            {entry.notes}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Recommendation Limitations Callout */}
+              <section
+                className="card"
+                data-testid="audit-limitations-callout"
+                style={{
+                  borderColor: "var(--gold-border)",
+                  background: "rgba(245, 158, 11, 0.06)",
+                }}
+              >
+                <div className="card-header">
+                  <h2>Recommendation Limitations &amp; Governance Caveats</h2>
+                  <span className="badge gold">DEC-025 / Non-Binding</span>
+                </div>
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: 18,
+                    fontSize: 13,
+                    color: "var(--text-soft)",
+                    lineHeight: 1.55,
+                  }}
+                >
+                  {result.recommendation_limitations.map((lim, idx) => (
+                    <li key={idx} style={{ marginBottom: 4 }}>
+                      {lim}
+                    </li>
+                  ))}
+                </ul>
               </section>
 
               {/* Live Client-Safe L2 Markdown Brief Preview */}

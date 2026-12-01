@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(frontendDir, "..");
 
-const PYTHON_VENV = process.env.DEV010_VENV || "/tmp/venv-audit";
+const PYTHON_VENV = process.env.WS03_VENV || process.env.DEV010_VENV || "/tmp/venv-dev011-int";
 const UVICORN_BIN = path.join(PYTHON_VENV, "bin", "uvicorn");
 const API_PORT = Number(process.env.DEV010_API_PORT || 8000);
 const WEB_PORT = Number(process.env.DEV010_WEB_PORT || 3000);
@@ -27,7 +27,7 @@ const CDP_PORT = Number(process.env.DEV010_CDP_PORT || 9231);
 const ARTIFACT_DIR =
   process.env.DEV010_ARTIFACT_DIR ||
   "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/0e24cef0-33dd-4d25-96a5-0d7353fb0a3e";
-const SCREENSHOT_PATH = path.join(ARTIFACT_DIR, "dev010_compute_audit_e2e.png");
+const SCREENSHOT_PATH = path.join(ARTIFACT_DIR, "dev011_compute_audit_e2e.png");
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -338,7 +338,49 @@ async function main() {
     /Customer Comparable Baseline/
   );
   assert.ok(chartText.includes("Monthly Client Cost Comparison"));
-  console.log("      UI authenticated L4 '/audit/' verified (L4 Delivery Cost + SVG chart + Governance gates).");
+
+  // Verify Phase 4 KPIs & sections render live from Python FastAPI
+  const costPerSuccText = await waitForSelectorText(
+    cdp,
+    '[data-testid="kpi-cost-per-successful-unit"]',
+    /1\.0480/
+  );
+  const savingsKpiText = await waitForSelectorText(
+    cdp,
+    '[data-testid="kpi-savings-or-expenditure"]',
+    /8,71,200|871,200/
+  );
+  const sensTableText = await waitForSelectorText(
+    cdp,
+    '[data-testid="audit-cost-sensitivity-table"]',
+    /\+30% severe shock/
+  );
+  assert.ok(sensTableText.includes("0.85x"), "Cost sensitivity must show 0.85x multiplier");
+  assert.ok(sensTableText.includes("1.30x"), "Cost sensitivity must show 1.30x multiplier");
+
+  const evidenceTableText = await waitForSelectorText(
+    cdp,
+    '[data-testid="audit-evidence-register-table"]',
+    /Customer Comparable Baseline/
+  );
+  assert.ok(evidenceTableText.includes("demand"), "Evidence register must include demand entry");
+  assert.ok(
+    evidenceTableText.includes("candidate_option"),
+    "Evidence register must include candidate_option entries"
+  );
+
+  const limitationsText = await waitForSelectorText(
+    cdp,
+    '[data-testid="audit-limitations-callout"]',
+    /Founder approval remains PENDING/i
+  );
+  assert.ok(
+    limitationsText.includes("NOT constitute a binding commercial quote"),
+    "Limitations callout must display non-binding disclaimer"
+  );
+  console.log(
+    `      UI authenticated L4 '/audit/' verified (Cost/Succ=${costPerSuccText}, Savings=${savingsKpiText}, Sensitivity + Evidence Register + Limitations).`
+  );
 
   // Capture high-res screenshot in artifact directory
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
@@ -351,7 +393,7 @@ async function main() {
   console.log(`      Captured E2E screenshot: ${SCREENSHOT_PATH}`);
 
   cdp.close();
-  console.log("\nALL TSCL-DEV-010 COMPUTE ECONOMICS AUDIT E2E CHECKS PASSED!\n");
+  console.log("\nALL TSCL-DEV-011 COMPUTE ECONOMICS AUDIT E2E CHECKS PASSED!\n");
 }
 
 try {

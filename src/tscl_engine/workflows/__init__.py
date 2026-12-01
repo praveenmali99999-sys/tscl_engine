@@ -2,9 +2,12 @@
 
 from tscl_engine.workflows.compute_audit import (
     AuditCandidateOption,
+    AuditEvidenceEntry,
     AuditOptionEvaluationL2,
     AuditOptionEvaluationL4,
     AuditOptionType,
+    AuditPerformanceRequirements,
+    AuditSensitivityPoint,
     ComputeEconomicsAuditClientReportL2,
     ComputeEconomicsAuditInput,
     ComputeEconomicsAuditResultL4,
@@ -20,9 +23,12 @@ from tscl_engine.workflows.voice_ai import (
 
 __all__ = [
     "AuditCandidateOption",
+    "AuditEvidenceEntry",
     "AuditOptionEvaluationL2",
     "AuditOptionEvaluationL4",
     "AuditOptionType",
+    "AuditPerformanceRequirements",
+    "AuditSensitivityPoint",
     "ComputeEconomicsAuditClientReportL2",
     "ComputeEconomicsAuditInput",
     "ComputeEconomicsAuditResultL4",

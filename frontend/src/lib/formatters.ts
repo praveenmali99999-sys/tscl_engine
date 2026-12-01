@@ -62,6 +62,33 @@ export function downloadCsvFile(filename: string, csvText: string): void {
   downloadTextFile(filename, csvText, "text/csv;charset=utf-8");
 }
 
+/**
+ * Phase 5 Security Hardening: Strip ALL L4 Confidential Founder financial fields
+ * before persisting scenario entries to unsecured browser `localStorage`.
+ * Full L4 outputs stay strictly in volatile React memory during the active session.
+ */
+export function sanitizeScenarioEntryForBrowserStorage(
+  entry: SavedScenarioEntry
+): SavedScenarioEntry {
+  return {
+    ...entry,
+    summary: {
+      ...entry.summary,
+      disclosureTier: "L2_CUSTOMER_AUTHORIZED",
+      rentalCostMonthly: null,
+      fullDeliveryCostMonthly: null,
+      unitDeliveryCost: null,
+      grossMarginMonthly: null,
+      achievedMarginPct: null,
+      costBreakdown: [],
+      audit: {
+        ...entry.summary.audit,
+        disclosure_tier: "L2_CUSTOMER_AUTHORIZED",
+      },
+    },
+  };
+}
+
 export function loadSavedScenarios(): SavedScenarioEntry[] {
   if (typeof window === "undefined") return [];
   try {
@@ -69,10 +96,12 @@ export function loadSavedScenarios(): SavedScenarioEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is SavedScenarioEntry =>
-        Boolean(item && typeof item === "object" && item.id && item.form && item.summary)
-    );
+    return parsed
+      .filter(
+        (item): item is SavedScenarioEntry =>
+          Boolean(item && typeof item === "object" && item.id && item.form && item.summary)
+      )
+      .map(sanitizeScenarioEntryForBrowserStorage);
   } catch {
     return [];
   }
@@ -81,7 +110,8 @@ export function loadSavedScenarios(): SavedScenarioEntry[] {
 export function persistSavedScenarios(entries: SavedScenarioEntry[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify(entries));
+    const sanitized = entries.map(sanitizeScenarioEntryForBrowserStorage);
+    window.localStorage.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify(sanitized));
   } catch {
     // Ignore storage quota errors gracefully
   }
