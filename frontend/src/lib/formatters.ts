@@ -1,6 +1,7 @@
 /**
- * Formatting, browser file download, and safe browser-local scenario persistence helpers.
- * Note: Never stores Bearer tokens or credentials in localStorage.
+ * Formatting, browser file downloads and legacy scenario-storage cleanup.
+ * Private scenario forms contain confidential vendor rates and target margins.
+ * Until authenticated server-side persistence exists, keep scenarios in React memory ONLY.
  */
 
 import { CurrencyCode, SavedScenarioEntry } from "./contracts";
@@ -89,30 +90,25 @@ export function sanitizeScenarioEntryForBrowserStorage(
   };
 }
 
+/** Purge legacy browser storage which may contain unredacted L4 form fields. */
 export function loadSavedScenarios(): SavedScenarioEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(SAVED_SCENARIOS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is SavedScenarioEntry =>
-          Boolean(item && typeof item === "object" && item.id && item.form && item.summary)
-      )
-      .map(sanitizeScenarioEntryForBrowserStorage);
-  } catch {
-    return [];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(SAVED_SCENARIOS_STORAGE_KEY);
+    } catch {
+      // Private browsing/storage access denial: no durable scenario storage is used.
+    }
   }
+  return [];
 }
 
-export function persistSavedScenarios(entries: SavedScenarioEntry[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    const sanitized = entries.map(sanitizeScenarioEntryForBrowserStorage);
-    window.localStorage.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify(sanitized));
-  } catch {
-    // Ignore storage quota errors gracefully
+/** Legacy API retained for compatibility; confidential scenarios are session-memory only. */
+export function persistSavedScenarios(_entries: SavedScenarioEntry[]): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(SAVED_SCENARIOS_STORAGE_KEY);
+    } catch {
+      // No browser persistence is attempted.
+    }
   }
 }
