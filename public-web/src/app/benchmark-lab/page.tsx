@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DemoBanner } from "@/components/DemoBanner";
+import { EngineeringWorkflowRail } from "@/components/EngineeringWorkflowRail";
 import { downloadJsonFile } from "@/lib/exportUtils";
 
 interface PlannedBenchmarkHarness {
@@ -124,6 +125,7 @@ export default function BenchmarkLabPage() {
         </p>
       </div>
 
+      <EngineeringWorkflowRail currentStep={5} />
       <DemoBanner
         scopeLabel="ZERO FABRICATED TELEMETRY POLICY"
         detail="All TSCL hardware benchmark harnesses currently show PENDING LAB MEASUREMENT (E4 REQUIRED). Measured numbers will only appear once reproducible lab load tests are executed and audited."

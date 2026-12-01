@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DemoBanner } from "@/components/DemoBanner";
+import { EngineeringWorkflowRail } from "@/components/EngineeringWorkflowRail";
 import { downloadCsvFile, downloadJsonFile } from "@/lib/exportUtils";
 import {
   ComputeSizingInput,
@@ -573,6 +574,7 @@ export default function ComputeExplorerPage() {
         </p>
       </div>
 
+      <EngineeringWorkflowRail currentStep={2} />
       <DemoBanner scopeLabel="COMPUTE EXPLORER" />
 
       <Suspense fallback={<div className="card">Loading Compute Explorer…</div>}>

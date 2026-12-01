@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { DemoBanner } from "@/components/DemoBanner";
+import { EngineeringWorkflowRail } from "@/components/EngineeringWorkflowRail";
 import { downloadCsvFile, downloadJsonFile } from "@/lib/exportUtils";
 
 interface CandidateArchitecture {
@@ -183,6 +184,7 @@ export default function OptimizationStudioPage() {
         </p>
       </div>
 
+      <EngineeringWorkflowRail currentStep={4} />
       <DemoBanner
         scopeLabel="DISCRETE ALTERNATIVE SCREENER (NOT GLOBAL OPTIMIZATION)"
         detail="Evaluates 4 synthetic E0 infrastructure topologies against your hard constraints and weighted trade-offs. Commercial CAPEX/OPEX optimization is excluded from this L1 public release."
