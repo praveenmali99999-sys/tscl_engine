@@ -28,6 +28,7 @@ function compileLibModules() {
   const tscBin = path.join(frontendDir, "node_modules", ".bin", "tsc");
   const entryFiles = [
     path.join(frontendDir, "src", "lib", "contracts.ts"),
+    path.join(frontendDir, "src", "lib", "workloadContracts.ts"),
     path.join(frontendDir, "src", "lib", "engineClient.ts"),
     path.join(frontendDir, "src", "lib", "formatters.ts"),
   ];
@@ -75,6 +76,9 @@ const outDir = compileLibModules();
 
 try {
   const contracts = await import(pathToFileURL(path.join(outDir, "contracts.js")).href);
+  const workloadContracts = await import(
+    pathToFileURL(path.join(outDir, "workloadContracts.js")).href
+  );
   const client = await import(pathToFileURL(path.join(outDir, "engineClient.js")).href);
   const formatters = await import(pathToFileURL(path.join(outDir, "formatters.js")).href);
 
@@ -478,6 +482,124 @@ try {
     assert.equal(serialized.includes("157200"), false);
     assert.equal(serialized.includes("331600"), false);
     assert.equal(serialized.includes("Confidential vendor GPU rental"), false);
+
+    // PR #23 Session-Only Security Control: verify loadSavedScenarios & persistSavedScenarios
+    // actively purge legacy localStorage and NEVER call setItem.
+    const removedKeys = [];
+    let setItemCalls = 0;
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      localStorage: {
+        removeItem(k) {
+          removedKeys.push(k);
+        },
+        setItem() {
+          setItemCalls += 1;
+          throw new Error("setItem must never be called for private scenarios");
+        },
+        getItem() {
+          return '[{"legacy":"l4_secret"}]';
+        },
+      },
+    };
+    try {
+      const loaded = formatters.loadSavedScenarios();
+      assert.deepEqual(loaded, []);
+      formatters.persistSavedScenarios([l4Entry]);
+      assert.equal(setItemCalls, 0);
+      assert.deepEqual(removedKeys, [
+        formatters.SAVED_SCENARIOS_STORAGE_KEY,
+        formatters.SAVED_SCENARIOS_STORAGE_KEY,
+      ]);
+    } finally {
+      if (prevWindow === undefined) {
+        delete globalThis.window;
+      } else {
+        globalThis.window = prevWindow;
+      }
+    }
+  });
+
+  await runTest("12. Workload-Specific Calculators (Voice AI, LLM Inference, RAG): payload schemas, validation & zero silent fallback", async () => {
+    // 1. Default synthetic E0 forms validate cleanly
+    assert.deepEqual(
+      workloadContracts.validateVoiceAIWorkloadForm(workloadContracts.INITIAL_VOICE_AI_WORKLOAD_E0),
+      []
+    );
+    assert.deepEqual(
+      workloadContracts.validateLLMInferenceForm(workloadContracts.INITIAL_LLM_INFERENCE_E0),
+      []
+    );
+    assert.deepEqual(
+      workloadContracts.validateRAGWorkloadForm(workloadContracts.INITIAL_RAG_WORKLOAD_E0),
+      []
+    );
+
+    // 2. Invalid workload physics caught before network call
+    assert.ok(
+      workloadContracts.validateLLMInferenceForm({
+        ...workloadContracts.INITIAL_LLM_INFERENCE_E0,
+        maxContextLengthTokens: 500,
+      }).length > 0
+    );
+    assert.ok(
+      workloadContracts.validateRAGWorkloadForm({
+        ...workloadContracts.INITIAL_RAG_WORKLOAD_E0,
+        topKRetrievedChunks: 3,
+        rerankedContextChunks: 5,
+      }).length > 0
+    );
+
+    // 3. Payload builders match FastAPI Pydantic v2 fields
+    const voicePayload = workloadContracts.buildVoiceAIWorkloadPayload(
+      workloadContracts.INITIAL_VOICE_AI_WORKLOAD_E0
+    );
+    assert.equal(voicePayload.stt_vram_gb, "3.5");
+    assert.equal(voicePayload.llm_vram_gb, "12");
+    assert.equal(voicePayload.tts_vram_gb, "2.5");
+
+    const llmPayload = workloadContracts.buildLLMInferencePayload(
+      workloadContracts.INITIAL_LLM_INFERENCE_E0
+    );
+    assert.equal(llmPayload.model_parameters_billions, "8");
+    assert.equal(llmPayload.num_hidden_layers, 32);
+    assert.equal(llmPayload.num_kv_heads, 8);
+
+    const ragPayload = workloadContracts.buildRAGWorkloadPayload(
+      workloadContracts.INITIAL_RAG_WORKLOAD_E0
+    );
+    assert.equal(ragPayload.corpus_documents, "250000");
+    assert.equal(ragPayload.vector_db_monthly_cost, "65000");
+    assert.equal(ragPayload.reranked_context_chunks, 5);
+
+    // 4. Zero silent JS fallback across all 3 workload API clients on HTTP 401 / network error
+    const mock401 = async () => ({
+      ok: false,
+      status: 401,
+      statusText: "Unauthorized",
+      json: async () => ({ detail: "Founder L4 token required." }),
+    });
+    await assert.rejects(
+      () =>
+        client.runVoiceAIWorkloadL4(workloadContracts.INITIAL_VOICE_AI_WORKLOAD_E0, {
+          fetchImpl: mock401,
+        }),
+      (err) => err.name === "EngineApiError" && err.status === 401
+    );
+    await assert.rejects(
+      () =>
+        client.runLLMInferenceWorkloadL4(workloadContracts.INITIAL_LLM_INFERENCE_E0, {
+          fetchImpl: mock401,
+        }),
+      (err) => err.name === "EngineApiError" && err.status === 401
+    );
+    await assert.rejects(
+      () =>
+        client.runRAGWorkloadL4(workloadContracts.INITIAL_RAG_WORKLOAD_E0, {
+          fetchImpl: mock401,
+        }),
+      (err) => err.name === "EngineApiError" && err.status === 401
+    );
   });
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });
