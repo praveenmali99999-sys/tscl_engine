@@ -30,6 +30,20 @@ import {
   buildSensitivityRequestPayload,
   buildVoiceAIPilotPayload,
 } from "./contracts";
+import {
+  ApiLLMInferenceL2Response,
+  ApiLLMInferenceL4Response,
+  ApiRAGWorkloadL2Response,
+  ApiRAGWorkloadL4Response,
+  ApiVoiceAIWorkloadL2Response,
+  ApiVoiceAIWorkloadL4Response,
+  LLMInferenceWorkloadForm,
+  RAGWorkloadForm,
+  VoiceAIWorkloadForm,
+  buildLLMInferencePayload,
+  buildRAGWorkloadPayload,
+  buildVoiceAIWorkloadPayload,
+} from "./workloadContracts";
 
 export const DEFAULT_API_BASE_URL =
   process.env.NEXT_PUBLIC_TSCL_API_URL || "http://localhost:8000";
@@ -349,6 +363,84 @@ export async function runComputeEconomicsAuditL2(
   return requestJson<ApiComputeAuditL2Response>(
     "POST",
     "/api/v1/workflows/compute-economics-audit/client-report-l2",
+    payload,
+    options
+  );
+}
+
+export async function runVoiceAIWorkloadL4(
+  form: VoiceAIWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiVoiceAIWorkloadL4Response> {
+  const payload = buildVoiceAIWorkloadPayload(form);
+  return requestJson<ApiVoiceAIWorkloadL4Response>(
+    "POST",
+    "/api/v1/workloads/voice-ai",
+    payload,
+    options
+  );
+}
+
+export async function runVoiceAIWorkloadL2(
+  form: VoiceAIWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiVoiceAIWorkloadL2Response> {
+  const payload = buildVoiceAIWorkloadPayload(form);
+  return requestJson<ApiVoiceAIWorkloadL2Response>(
+    "POST",
+    "/api/v1/workloads/voice-ai/offer-l2",
+    payload,
+    options
+  );
+}
+
+export async function runLLMInferenceWorkloadL4(
+  form: LLMInferenceWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiLLMInferenceL4Response> {
+  const payload = buildLLMInferencePayload(form);
+  return requestJson<ApiLLMInferenceL4Response>(
+    "POST",
+    "/api/v1/workloads/llm-inference",
+    payload,
+    options
+  );
+}
+
+export async function runLLMInferenceWorkloadL2(
+  form: LLMInferenceWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiLLMInferenceL2Response> {
+  const payload = buildLLMInferencePayload(form);
+  return requestJson<ApiLLMInferenceL2Response>(
+    "POST",
+    "/api/v1/workloads/llm-inference/offer-l2",
+    payload,
+    options
+  );
+}
+
+export async function runRAGWorkloadL4(
+  form: RAGWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiRAGWorkloadL4Response> {
+  const payload = buildRAGWorkloadPayload(form);
+  return requestJson<ApiRAGWorkloadL4Response>(
+    "POST",
+    "/api/v1/workloads/rag",
+    payload,
+    options
+  );
+}
+
+export async function runRAGWorkloadL2(
+  form: RAGWorkloadForm,
+  options: ApiClientOptions = {}
+): Promise<ApiRAGWorkloadL2Response> {
+  const payload = buildRAGWorkloadPayload(form);
+  return requestJson<ApiRAGWorkloadL2Response>(
+    "POST",
+    "/api/v1/workloads/rag/offer-l2",
     payload,
     options
   );

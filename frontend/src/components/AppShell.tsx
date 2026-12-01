@@ -7,6 +7,7 @@ import { useDecisionLab } from "./DecisionLabContext";
 
 const NAV_ITEMS = [
   { href: "/", label: "Decision Lab" },
+  { href: "/workloads/", label: "Workloads" },
   { href: "/audit/", label: "Compute Audit" },
   { href: "/scenarios/", label: "Scenarios & Sensitivity" },
   { href: "/power-cooling/", label: "Power & Cooling" },

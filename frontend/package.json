@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:contracts": "node scripts/test-contracts.mjs",
     "test:e2e": "node scripts/test-e2e-api.mjs",
-    "test:e2e:audit": "node scripts/test-e2e-audit.mjs"
+    "test:e2e:audit": "node scripts/test-e2e-audit.mjs",
+    "test:e2e:workloads": "node scripts/test-e2e-workloads.mjs"
   },
   "dependencies": {
     "next": "^15.5.29",

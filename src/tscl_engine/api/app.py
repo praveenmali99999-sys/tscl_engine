@@ -75,6 +75,32 @@ from tscl_engine.workflows import (
     run_compute_economics_audit,
     run_voice_ai_pilot_workflow,
 )
+from tscl_engine.workloads import (
+    LLMInferenceOfferL2,
+    LLMInferenceSizingInput,
+    LLMInferenceSizingResult,
+    LLMInferenceWorkloadInput,
+    LLMInferenceWorkloadResultL4,
+    RAGSizingInput,
+    RAGSizingResult,
+    RAGWorkloadInput,
+    RAGWorkloadOfferL2,
+    RAGWorkloadResultL4,
+    VoiceAIWorkloadInput,
+    VoiceAIWorkloadOfferL2,
+    VoiceAIWorkloadResultL4,
+    VoiceAIWorkloadSizingInput,
+    VoiceAIWorkloadSizingResult,
+    project_llm_inference_l2,
+    project_rag_workload_l2,
+    project_voice_ai_workload_l2,
+    run_llm_inference_workload,
+    run_rag_workload,
+    run_voice_ai_workload,
+    size_llm_inference_workload,
+    size_rag_workload,
+    size_voice_ai_workload,
+)
 
 DEFAULT_MAX_REQUEST_BODY_BYTES = 512 * 1024  # 512 KB
 DEFAULT_RATE_LIMIT_PER_MINUTE = 120
@@ -88,6 +114,9 @@ L2_OFFER_ROUTES: frozenset[str] = frozenset(
         "/api/v1/commercial/offer-l2",
         "/api/v1/workflows/voice-ai-pilot/offer-l2",
         "/api/v1/workflows/compute-economics-audit/client-report-l2",
+        "/api/v1/workloads/voice-ai/offer-l2",
+        "/api/v1/workloads/llm-inference/offer-l2",
+        "/api/v1/workloads/rag/offer-l2",
     }
 )
 
@@ -97,9 +126,15 @@ ROUTE_DISCLOSURE_TIERS: dict[str, DisclosureTier] = {
     "/api/v1/commercial/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
     "/api/v1/workflows/voice-ai-pilot/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
     "/api/v1/workflows/compute-economics-audit/client-report-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
+    "/api/v1/workloads/voice-ai/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
+    "/api/v1/workloads/llm-inference/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
+    "/api/v1/workloads/rag/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
     "/api/v1/compute/size": DisclosureTier.L3_INTERNAL_ENGINEERING,
     "/api/v1/compute/rank": DisclosureTier.L3_INTERNAL_ENGINEERING,
     "/api/v1/power/calculate": DisclosureTier.L3_INTERNAL_ENGINEERING,
+    "/api/v1/workloads/voice-ai/size": DisclosureTier.L3_INTERNAL_ENGINEERING,
+    "/api/v1/workloads/llm-inference/size": DisclosureTier.L3_INTERNAL_ENGINEERING,
+    "/api/v1/workloads/rag/size": DisclosureTier.L3_INTERNAL_ENGINEERING,
     "/api/v1/commercial/rental": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/commercial/price": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/commercial/financials": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
@@ -107,6 +142,9 @@ ROUTE_DISCLOSURE_TIERS: dict[str, DisclosureTier] = {
     "/api/v1/commercial/scenarios/sensitivity": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/workflows/voice-ai-pilot": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/workflows/compute-economics-audit": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
+    "/api/v1/workloads/voice-ai": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
+    "/api/v1/workloads/llm-inference": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
+    "/api/v1/workloads/rag": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
 }
 
 NO_STORE_ROUTES: frozenset[str] = frozenset(
@@ -119,6 +157,9 @@ NO_STORE_ROUTES: frozenset[str] = frozenset(
         "/api/v1/commercial/scenarios/sensitivity",
         "/api/v1/workflows/voice-ai-pilot",
         "/api/v1/workflows/compute-economics-audit",
+        "/api/v1/workloads/voice-ai",
+        "/api/v1/workloads/llm-inference",
+        "/api/v1/workloads/rag",
     }
 )
 
@@ -145,6 +186,7 @@ CONFIDENTIAL_L2_ERROR_TOKENS: tuple[str, ...] = (
     "pricing",
     "delivery",
     "vendor",
+    "vector_db",
 )
 
 
@@ -637,6 +679,30 @@ def create_app(
     def api_power_calculate(req: PowerCalculationInput) -> PowerCalculationResult:
         return calculate_power_and_electricity(req)
 
+    @v1.post(
+        "/workloads/voice-ai/size",
+        response_model=VoiceAIWorkloadSizingResult,
+        tags=["Workloads (L3)"],
+    )
+    def api_workload_voice_ai_size(req: VoiceAIWorkloadSizingInput) -> VoiceAIWorkloadSizingResult:
+        return size_voice_ai_workload(req)
+
+    @v1.post(
+        "/workloads/llm-inference/size",
+        response_model=LLMInferenceSizingResult,
+        tags=["Workloads (L3)"],
+    )
+    def api_workload_llm_inference_size(req: LLMInferenceSizingInput) -> LLMInferenceSizingResult:
+        return size_llm_inference_workload(req)
+
+    @v1.post(
+        "/workloads/rag/size",
+        response_model=RAGSizingResult,
+        tags=["Workloads (L3)"],
+    )
+    def api_workload_rag_size(req: RAGSizingInput) -> RAGSizingResult:
+        return size_rag_workload(req)
+
     # ------------------------------------------------------------------
     # L2 Customer Offer routes (strictly stripped of internal cost/margin)
     # ------------------------------------------------------------------
@@ -682,6 +748,30 @@ def create_app(
         req: ComputeEconomicsAuditInput,
     ) -> ComputeEconomicsAuditClientReportL2:
         return project_compute_audit_l2_report(run_compute_economics_audit(req))
+
+    @v1.post(
+        "/workloads/voice-ai/offer-l2",
+        response_model=VoiceAIWorkloadOfferL2,
+        tags=["Customer Offer (L2)"],
+    )
+    def api_workload_voice_ai_l2(req: VoiceAIWorkloadInput) -> VoiceAIWorkloadOfferL2:
+        return project_voice_ai_workload_l2(run_voice_ai_workload(req))
+
+    @v1.post(
+        "/workloads/llm-inference/offer-l2",
+        response_model=LLMInferenceOfferL2,
+        tags=["Customer Offer (L2)"],
+    )
+    def api_workload_llm_inference_l2(req: LLMInferenceWorkloadInput) -> LLMInferenceOfferL2:
+        return project_llm_inference_l2(run_llm_inference_workload(req))
+
+    @v1.post(
+        "/workloads/rag/offer-l2",
+        response_model=RAGWorkloadOfferL2,
+        tags=["Customer Offer (L2)"],
+    )
+    def api_workload_rag_l2(req: RAGWorkloadInput) -> RAGWorkloadOfferL2:
+        return project_rag_workload_l2(run_rag_workload(req))
 
     # ------------------------------------------------------------------
     # L4 Confidential Founder routes (strictly protected by Founder RBAC)
@@ -757,6 +847,35 @@ def create_app(
         req: ComputeEconomicsAuditInput,
     ) -> ComputeEconomicsAuditResultL4:
         return run_compute_economics_audit(req)
+
+    @v1.post(
+        "/workloads/voice-ai",
+        response_model=VoiceAIWorkloadResultL4,
+        tags=["Workloads (L4)"],
+        dependencies=l4_deps,
+    )
+    def api_workload_voice_ai_l4(req: VoiceAIWorkloadInput) -> VoiceAIWorkloadResultL4:
+        return run_voice_ai_workload(req)
+
+    @v1.post(
+        "/workloads/llm-inference",
+        response_model=LLMInferenceWorkloadResultL4,
+        tags=["Workloads (L4)"],
+        dependencies=l4_deps,
+    )
+    def api_workload_llm_inference_l4(
+        req: LLMInferenceWorkloadInput,
+    ) -> LLMInferenceWorkloadResultL4:
+        return run_llm_inference_workload(req)
+
+    @v1.post(
+        "/workloads/rag",
+        response_model=RAGWorkloadResultL4,
+        tags=["Workloads (L4)"],
+        dependencies=l4_deps,
+    )
+    def api_workload_rag_l4(req: RAGWorkloadInput) -> RAGWorkloadResultL4:
+        return run_rag_workload(req)
 
     app.include_router(v1)
     return app

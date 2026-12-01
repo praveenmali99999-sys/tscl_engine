@@ -51,6 +51,24 @@ const INTEGRATION_MATRIX = [
       "Deterministic 2D cost-shock × target-margin stress test executed by Python tscl_engine.",
   },
   {
+    route: "/workloads/ (Voice AI · LLM · RAG)",
+    endpoint: "POST /api/v1/workloads/{voice-ai,llm-inference,rag}[/offer-l2|/size]",
+    tier: "L2 / L3 / L4 (RBAC)",
+    status: "API-CONNECTED (LIVE)",
+    badgeClass: "pass",
+    notes:
+      "Workload-specific physics (STT+LLM+TTS latency/egress, transformer KV-cache & Little's Law concurrency, RAG Vector DB RAM & augmented context) connected live to Python tscl_engine.workloads.",
+  },
+  {
+    route: "/audit/ (Compute Economics Audit)",
+    endpoint: "POST /api/v1/workflows/compute-economics-audit[/client-report-l2]",
+    tier: "L2 / L4 (RBAC)",
+    status: "API-CONNECTED (LIVE)",
+    badgeClass: "pass",
+    notes:
+      "Vendor-neutral multi-architecture audit comparing External API, GPU Rental, and Colocation Pod with sensitivity, evidence register, and L2 Markdown/CSV/JSON exports.",
+  },
+  {
     route: "/power-cooling/ (Thermal & Tariff)",
     endpoint: "POST /api/v1/power/calculate",
     tier: "L3_INTERNAL_ENGINEERING",
