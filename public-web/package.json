@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:models": "node scripts/test-public-models.mjs",
+    "test:audit": "node scripts/test-public-audit.mjs",
     "verify": "node scripts/verify-public-web.mjs"
   },
   "dependencies": {

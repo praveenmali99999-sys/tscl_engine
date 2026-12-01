@@ -7,6 +7,7 @@ export interface NavItem {
 export const PUBLIC_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", shortLabel: "Home" },
   { href: "/solutions/", label: "Solutions", shortLabel: "Solutions" },
+  { href: "/audit/", label: "Compute Audit", shortLabel: "Audit" },
   { href: "/compute-explorer/", label: "Compute Explorer", shortLabel: "Compute" },
   { href: "/decision-lab/", label: "Decision Lab", shortLabel: "Decision Lab" },
   { href: "/benchmark-lab/", label: "Benchmark Lab", shortLabel: "Benchmarks" },

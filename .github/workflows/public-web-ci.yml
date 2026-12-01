@@ -31,6 +31,8 @@ jobs:
         run: npm run typecheck
       - name: Run public engineering demo unit tests
         run: npm run test:models
+      - name: Run public Compute Audit validation & confidentiality tests
+        run: npm run test:audit
       - name: Build static Cloudflare export (out/)
         run: npm run build
       - name: Verify routes, links, accessibility, and L1 confidentiality

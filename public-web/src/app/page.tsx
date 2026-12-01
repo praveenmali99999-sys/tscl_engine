@@ -80,10 +80,13 @@ export default function HomePage() {
             deployment architectures built for Indian operating conditions.
           </p>
           <div className="btn-row">
-            <Link href="/compute-explorer/" className="btn btn-gold">
-              Launch Compute Explorer →
+            <Link href="/audit/" className="btn btn-gold" data-testid="home-cta-audit">
+              AI Compute Economics Audit →
             </Link>
-            <Link href="/decision-lab/" className="btn btn-teal">
+            <Link href="/compute-explorer/" className="btn btn-teal">
+              Launch Compute Explorer
+            </Link>
+            <Link href="/decision-lab/" className="btn">
               Open Decision Lab Sandbox
             </Link>
             <Link href="/contact/" className="btn">
@@ -135,6 +138,48 @@ export default function HomePage() {
             </div>
           </div>
         </aside>
+      </section>
+
+      {/* AI Compute Economics Audit Entry Point */}
+      <section className="card" style={{ marginBottom: 28 }} aria-label="AI Compute Economics Audit">
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 16,
+          }}
+        >
+          <div className="stack-sm" style={{ maxWidth: "66ch" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <span className="eyebrow" style={{ margin: 0 }}>
+                Compute Economics First · Vendor-Neutral Advisory
+              </span>
+              <span className="status-chip teal">NEW · L1 PUBLIC OVERVIEW</span>
+            </div>
+            <h2 className="section-heading" style={{ margin: 0 }}>
+              AI Compute Economics Audit
+            </h2>
+            <p className="text-secondary" style={{ margin: 0, fontSize: 13.5 }}>
+              Compare External Managed APIs, Dedicated GPU Pools, and Onshore Colocation on
+              identical unit economics — backed by physical VRAM/thermal feasibility gates and{" "}
+              <span className="mono">E0–E5</span> evidence tracking. If staying on External APIs
+              wins, we recommend staying on External APIs.
+            </p>
+          </div>
+          <div className="btn-row">
+            <Link href="/audit/" className="btn btn-sm btn-gold">
+              Audit Methodology →
+            </Link>
+            <Link href="/audit/sample-report/" className="btn btn-sm btn-teal">
+              E0 Sample Report
+            </Link>
+            <Link href="/audit/enquiry/" className="btn btn-sm">
+              Build Local Scoping Brief
+            </Link>
+          </div>
+        </div>
       </section>
 
       {/* Platform Capabilities Grid */}
