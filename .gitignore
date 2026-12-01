@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend / Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# Secrets & Confidential Commercial Data (MANDATORY TSCL GOVERNANCE)
+.env
+.env.*
+*.pem
+*.key
+*token*
+*secret*
+*credentials*
+*quotation*
+*invoice*
+data/confidential/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
