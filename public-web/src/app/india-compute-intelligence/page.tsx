@@ -394,6 +394,78 @@ export default function IndiaComputeIntelligencePage() {
           </div>
         </section>
       </div>
+
+      {/* Neutral Site-Selection Methodology & Policy Eligibility Framework */}
+      <section
+        id="policy-eligibility"
+        style={{ marginTop: 32, paddingTop: 28, borderTop: "1px solid var(--border-subtle)" }}
+        aria-labelledby="sec-policy-title"
+      >
+        <div className="section-head-row">
+          <div className="section-head-copy">
+            <span className="eyebrow">India Intelligence · Neutrality &amp; Policy Verification</span>
+            <h2 id="sec-policy-title" className="section-heading">
+              Site-Selection Neutrality &amp; Government Policy Eligibility
+            </h2>
+            <p className="section-lead">
+              State rankings emerge strictly from workload priorities and editable weights.
+              Rajasthan is evaluated as one candidate among six regions — never assumed winner — and
+              no government subsidy or incentive eligibility is claimed without primary circular
+              verification.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid-3">
+          <article className="card stack-sm">
+            <span className="status-chip teal">NEUTRAL METHODOLOGY</span>
+            <h3 className="card-heading" style={{ fontSize: 17 }}>
+              Five-Gate Site Feasibility Discipline
+            </h3>
+            <ul className="clean-list text-secondary">
+              <li>Verified DISCOM/STU power load-flow and energisation schedule.</li>
+              <li>Peak-summer thermal PUE and sustainable/recycled water source validation.</li>
+              <li>Diverse multi-carrier fibre routing and enterprise latency checks.</li>
+              <li>Land title, industrial zoning, and forward-looking climate hazard review.</li>
+              <li>Time-bound single-window NOC and environmental clearance tracking.</li>
+            </ul>
+          </article>
+
+          <article className="card stack-sm">
+            <span className="status-chip gold">CENTRAL PROGRAMMES &amp; COMPLIANCE</span>
+            <h3 className="card-heading" style={{ fontSize: 17 }}>
+              IndiaAI Compute &amp; Data-Residency Context
+            </h3>
+            <p className="text-secondary" style={{ margin: 0, fontSize: 13.5 }}>
+              Indian AI organizations increasingly weigh commercial clouds against public compute
+              initiatives (such as the IndiaAI Compute Portal for eligible startups/researchers) and
+              onshore residency expectations aligned with India&apos;s Digital Personal Data
+              Protection framework and sectoral BFSI guidelines.
+            </p>
+            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+              Eligibility windows, production SLAs, and legal compliance requirements must always be
+              confirmed directly against official MeitY/sectoral circulars and qualified counsel.
+            </p>
+          </article>
+
+          <article className="card stack-sm">
+            <span className="status-chip warn">EVIDENCE REQUIRED · NOT VERIFIED HERE</span>
+            <h3 className="card-heading" style={{ fontSize: 17 }}>
+              State Data-Centre Policy &amp; Incentive Checks
+            </h3>
+            <p className="text-secondary" style={{ margin: 0, fontSize: 13.5 }}>
+              Multiple Indian states publish data-centre incentives (power duty waivers, capital
+              subsidies, land rebates, or renewable banking terms), typically tied to investment
+              thresholds, PUE/WUE efficiency, or local employment milestones.
+            </p>
+            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+              TharScale intentionally excludes unverified state subsidy percentages from this public
+              tool. Any project financial model defaults to zero subsidies until verified via
+              official state policy notifications and written approvals.
+            </p>
+          </article>
+        </div>
+      </section>
     </div>
   );
 }

@@ -35,6 +35,9 @@ export function SiteFooter() {
                 <Link href="/solutions/">Solutions &amp; Buyer Segments</Link>
               </li>
               <li>
+                <Link href="/platform/">Platform (Engineering &amp; Economics)</Link>
+              </li>
+              <li>
                 <Link href="/audit/">AI Compute Economics Audit</Link>
               </li>
               <li>
@@ -59,13 +62,15 @@ export function SiteFooter() {
             <div className="footer-col-heading teal">Infrastructure &amp; Intelligence</div>
             <ul className="footer-links">
               <li>
+                <Link href="/infrastructure/">Infrastructure Engineering Hub</Link>
+              </li>
+              <li>
                 <Link href="/india-compute-intelligence/">India Compute Intelligence</Link>
               </li>
               <li>
-                <Link href="/decision-lab/">Thermal PUE &amp; Water Modelling</Link>
-              </li>
-              <li>
-                <Link href="/optimization-studio/">Cooling &amp; Architecture Trade-Offs</Link>
+                <Link href="/india-compute-intelligence/#policy-eligibility">
+                  Policy &amp; Eligibility Framework
+                </Link>
               </li>
               <li>
                 <Link href="/audit/enquiry/">Audit Scoping Brief Builder</Link>

@@ -21,6 +21,7 @@ const REQUIRED_FILES = [
   "decision-lab/index.html",
   "benchmark-lab/index.html",
   "optimization-studio/index.html",
+  "infrastructure/index.html",
   "india-compute-intelligence/index.html",
   "about/index.html",
   "contact/index.html",

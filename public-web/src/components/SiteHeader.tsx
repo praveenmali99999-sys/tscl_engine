@@ -100,7 +100,6 @@ export function SiteHeader() {
               <div
                 key={group.id}
                 className={`nav-dropdown${isOpen ? " open" : ""}`}
-                onMouseLeave={() => setOpenMenuId((cur) => (cur === group.id ? null : cur))}
               >
                 <button
                   type="button"
@@ -108,7 +107,6 @@ export function SiteHeader() {
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenMenuId((cur) => (cur === group.id ? null : group.id))}
-                  onMouseEnter={() => setOpenMenuId(group.id)}
                 >
                   <span>{group.label}</span>
                   <svg
