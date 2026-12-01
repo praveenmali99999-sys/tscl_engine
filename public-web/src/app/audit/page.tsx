@@ -191,7 +191,7 @@ export default function PublicComputeAuditPage() {
           </Link>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Workload Domain</th>
@@ -218,6 +218,60 @@ export default function PublicComputeAuditPage() {
         </div>
       </section>
 
+      {/* Proposed Service Tiers & Scope (Zero Unverified Pricing) */}
+      <section className="card" style={{ marginBottom: 28 }}>
+        <div style={{ marginBottom: 14 }}>
+          <span className="eyebrow">Proposed Engagement Scopes · Commercial Terms Scoped Per Workload</span>
+          <h2 className="section-heading" style={{ margin: 0 }}>
+            Proposed Compute Audit &amp; Advisory Tiers
+          </h2>
+          <p className="text-secondary" style={{ margin: "6px 0 0", fontSize: 13.5 }}>
+            Compute Audit is TharScale&apos;s initial commercial entry offering — distinct from our
+            broader engineering, economics, and demand-gated infrastructure platform. Fees and
+            timelines are scoped individually after reviewing your workload brief; no fixed public
+            commercial prices or guaranteed savings are implied here.
+          </p>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Proposed Tier</th>
+                <th>Typical Scope</th>
+                <th>Target Evidence</th>
+                <th>Primary Deliverable</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Tier 1 · Diagnostic Snapshot</strong></td>
+                <td className="text-secondary">Single priority workload desk review &amp; feasibility screen</td>
+                <td><span className="status-chip gold">E0–E2</span></td>
+                <td className="text-secondary">Rapid architectural risk brief &amp; full-audit input checklist</td>
+              </tr>
+              <tr>
+                <td><strong>Tier 2 · Core Compute Economics Audit</strong></td>
+                <td className="text-secondary">1–2 production workloads; API vs Cloud vs Neocloud vs Colo TCO</td>
+                <td><span className="status-chip teal">E1–E3</span></td>
+                <td className="text-secondary">Executive decision brief, deterministic sensitivity pack &amp; residency matrix</td>
+              </tr>
+              <tr>
+                <td><strong>Tier 3 · Deep Multi-Workload &amp; Benchmark Audit</strong></td>
+                <td className="text-secondary">Multi-workload fleet + staging GPU load benchmarking &amp; RFP scoring</td>
+                <td><span className="status-chip pass">E3–E4</span></td>
+                <td className="text-secondary">Lab-verified throughput/latency dossier &amp; CFO/CTO investment defense</td>
+              </tr>
+              <tr>
+                <td><strong>Tier 4 · Periodic Compute FinOps Review</strong></td>
+                <td className="text-secondary">Recurring post-audit re-baselining &amp; reservation renewal governance</td>
+                <td><span className="status-chip teal">E2–E4</span></td>
+                <td className="text-secondary">Periodic unit-cost drift report &amp; architecture update memo</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Evidence Classification Ladder (E0-E5) */}
       <section className="card" style={{ marginBottom: 28 }}>
         <div style={{ marginBottom: 14 }}>
@@ -227,7 +281,7 @@ export default function PublicComputeAuditPage() {
           </h2>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Grade</th>

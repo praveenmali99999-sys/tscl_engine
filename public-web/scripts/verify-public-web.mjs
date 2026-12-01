@@ -13,6 +13,7 @@ const srcDir = path.join(rootDir, "src");
 const REQUIRED_FILES = [
   "index.html",
   "solutions/index.html",
+  "platform/index.html",
   "audit/index.html",
   "audit/enquiry/index.html",
   "audit/sample-report/index.html",

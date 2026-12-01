@@ -55,11 +55,23 @@ export const PRIMARY_NAV_GROUPS: NavGroup[] = [
   {
     id: "platform",
     label: "Platform",
-    primaryHref: "/compute-explorer/",
+    primaryHref: "/platform/",
     items: [
       {
+        href: "/platform/",
+        label: "Platform Overview & Workflow",
+        description: "Six-step Compute Engineering & Economics hub linking all public labs.",
+        badge: "Hub",
+      },
+      {
+        href: "/platform/#compute-economics",
+        label: "Compute Economics Explorer",
+        description: "Unit economics, utilization cliffs & break-even with hypothetical user inputs.",
+        badge: "E0",
+      },
+      {
         href: "/compute-explorer/",
-        label: "Compute Explorer",
+        label: "Compute Explorer (GPU & VRAM)",
         description: "Deterministic GPU precision, hardware MIG, and VRAM feasibility screening.",
         badge: "E0/E1",
       },

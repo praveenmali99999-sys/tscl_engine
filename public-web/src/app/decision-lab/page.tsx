@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { DemoBanner } from "@/components/DemoBanner";
+import { EngineeringWorkflowRail } from "@/components/EngineeringWorkflowRail";
 import { downloadCsvFile, downloadJsonFile } from "@/lib/exportUtils";
 import {
   evaluatePublicDecisionDemo,
@@ -691,6 +692,7 @@ export default function DecisionLabPage() {
         </p>
       </div>
 
+      <EngineeringWorkflowRail currentStep={3} />
       <DemoBanner
         scopeLabel="PUBLIC ENGINEERING SANDBOX (L1 ONLY)"
         detail="Executes deterministic synthetic E0 technical calculations locally in your browser. Commercial tariffs, rental quotes, margins, and Founder Control Centre models require authenticated private access and are not hosted here."
