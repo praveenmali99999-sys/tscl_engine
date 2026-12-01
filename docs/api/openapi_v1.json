@@ -265,6 +265,47 @@
         }
       }
     },
+    "/api/v1/workflows/compute-economics-audit/client-report-l2": {
+      "post": {
+        "tags": [
+          "Customer Offer (L2)"
+        ],
+        "summary": "Api Compute Economics Audit L2",
+        "operationId": "api_compute_economics_audit_l2_api_v1_workflows_compute_economics_audit_client_report_l2_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeEconomicsAuditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeEconomicsAuditClientReportL2"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commercial/rental": {
       "post": {
         "tags": [
@@ -562,10 +603,729 @@
           }
         ]
       }
+    },
+    "/api/v1/workflows/compute-economics-audit": {
+      "post": {
+        "tags": [
+          "Compute Economics Audit (L4)"
+        ],
+        "summary": "Api Compute Economics Audit L4",
+        "operationId": "api_compute_economics_audit_l4_api_v1_workflows_compute_economics_audit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeEconomicsAuditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeEconomicsAuditResultL4"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AuditCandidateOption": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Option Id",
+            "description": "Unique candidate option identifier."
+          },
+          "option_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Option Label",
+            "description": "Client-safe human-readable label for this architecture option."
+          },
+          "option_type": {
+            "$ref": "#/components/schemas/AuditOptionType"
+          },
+          "provider_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Provider Label",
+            "description": "Internal vendor/provider label (L4 only; excluded from L2 client output)."
+          },
+          "evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "risk_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risk Notes",
+            "description": "Optional client-safe latency, residency, or operational risk notes."
+          },
+          "api_unit_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Unit Rate",
+            "description": "External API metered rate per billing unit in audit currency."
+          },
+          "api_fixed_monthly_fee": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Api Fixed Monthly Fee",
+            "description": "Optional fixed monthly external API platform/commitment fee in audit currency.",
+            "default": "0"
+          },
+          "candidate_gpu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GPUSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "streams_per_gpu_at_sla": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Streams Per Gpu At Sla"
+          },
+          "model_vram_footprint_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Vram Footprint Gb"
+          },
+          "kv_cache_gb_per_stream": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Kv Cache Gb Per Stream",
+            "default": "0"
+          },
+          "vram_safety_headroom_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 0.9,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vram Safety Headroom Fraction",
+            "default": "0.10"
+          },
+          "target_utilization_cap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Utilization Cap",
+            "default": "0.85"
+          },
+          "gpus_per_server": {
+            "type": "integer",
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Gpus Per Server",
+            "default": 4
+          },
+          "redundancy_mode": {
+            "$ref": "#/components/schemas/RedundancyMode",
+            "default": "GPU_N_PLUS_K"
+          },
+          "redundancy_extra_gpus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Redundancy Extra Gpus",
+            "default": 0
+          },
+          "require_mig_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Mig Profile"
+          },
+          "allow_tensor_parallel": {
+            "type": "boolean",
+            "title": "Allow Tensor Parallel",
+            "default": false
+          },
+          "gpu_hourly_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Hourly Rate"
+          },
+          "rate_currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fx_rate_to_target": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Rate To Target"
+          },
+          "billed_hours_per_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 744.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Billed Hours Per Month",
+            "default": "730"
+          },
+          "committed_discount_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Committed Discount Fraction",
+            "default": "0"
+          },
+          "availability_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Availability Fraction",
+            "default": "1.0"
+          },
+          "occupancy_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Occupancy Fraction",
+            "default": "1.0"
+          },
+          "egress_and_storage_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Egress And Storage Monthly",
+            "default": "0"
+          },
+          "platform_fee_monthly": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Platform Fee Monthly",
+            "default": "0"
+          },
+          "rental_includes_power": {
+            "type": "boolean",
+            "title": "Rental Includes Power",
+            "default": true
+          },
+          "separate_power_input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCalculationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "additional_cost_items": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineItem-Input"
+            },
+            "type": "array",
+            "title": "Additional Cost Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option_id",
+          "option_label",
+          "option_type",
+          "provider_label"
+        ],
+        "title": "AuditCandidateOption",
+        "description": "Single candidate compute alternative (External API, GPU Rental, or Colocation Pod)."
+      },
+      "AuditOptionEvaluationL2": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "option_label": {
+            "type": "string",
+            "title": "Option Label"
+          },
+          "option_type": {
+            "$ref": "#/components/schemas/AuditOptionType"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "recommended_gpu_sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Gpu Sku"
+          },
+          "total_allocated_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Allocated Gpus"
+          },
+          "allocated_servers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocated Servers"
+          },
+          "facility_load_kw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Load Kw"
+          },
+          "client_monthly_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Monthly Cost"
+          },
+          "client_unit_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Unit Cost"
+          },
+          "estimated_savings_vs_baseline_monthly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Savings Vs Baseline Monthly"
+          },
+          "estimated_savings_vs_baseline_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Savings Vs Baseline Fraction"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risk Flags"
+          },
+          "lowest_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option_id",
+          "option_label",
+          "option_type",
+          "feasible",
+          "lowest_evidence_grade"
+        ],
+        "title": "AuditOptionEvaluationL2",
+        "description": "Strictly sanitized L2 Client-Authorized evaluation for one candidate compute option.\n\nContains ZERO internal delivery cost, ZERO gross margin, ZERO vendor discount,\nZERO hourly vendor rates, and ZERO internal provider/cost-line breakdown."
+      },
+      "AuditOptionEvaluationL4": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "option_label": {
+            "type": "string",
+            "title": "Option Label"
+          },
+          "option_type": {
+            "$ref": "#/components/schemas/AuditOptionType"
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "infeasibility_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Infeasibility Reasons"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "compute_sizing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComputeSizingResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rental_economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComputeRentalResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "power_economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PowerCalculationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pricing_l4": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_offer_l2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerOfferProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "internal_delivery_cost_monthly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Delivery Cost Monthly"
+          },
+          "proposed_client_monthly_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Client Monthly Cost"
+          },
+          "cost_per_delivered_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Delivered Unit"
+          },
+          "estimated_savings_vs_baseline_monthly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Savings Vs Baseline Monthly"
+          },
+          "estimated_savings_vs_baseline_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Savings Vs Baseline Fraction"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risk Flags"
+          },
+          "lowest_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option_id",
+          "option_label",
+          "option_type",
+          "provider_label",
+          "feasible",
+          "lowest_evidence_grade"
+        ],
+        "title": "AuditOptionEvaluationL4",
+        "description": "Full L4 Confidential Founder evaluation for one candidate compute option."
+      },
+      "AuditOptionType": {
+        "type": "string",
+        "enum": [
+          "EXTERNAL_API",
+          "THIRD_PARTY_GPU_RENTAL",
+          "COLOCATION_POD"
+        ],
+        "title": "AuditOptionType",
+        "description": "Vendor-neutral compute architecture alternatives evaluated side-by-side."
+      },
       "AuditRecord": {
         "properties": {
           "engine_version": {
@@ -654,6 +1414,392 @@
         ],
         "title": "AuthSessionResponse",
         "description": "Publicly inspectable server-verified session posture (zero secrets)."
+      },
+      "ComputeEconomicsAuditClientReportL2": {
+        "properties": {
+          "audit_id": {
+            "type": "string",
+            "title": "Audit Id"
+          },
+          "client_label": {
+            "type": "string",
+            "title": "Client Label"
+          },
+          "workload_domain": {
+            "$ref": "#/components/schemas/WorkloadDomain"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L2_CUSTOMER_AUTHORIZED"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "title": "Billing Unit Label"
+          },
+          "monthly_billable_units": {
+            "type": "string",
+            "title": "Monthly Billable Units"
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "title": "Peak Concurrent Streams"
+          },
+          "required_precision": {
+            "$ref": "#/components/schemas/PrecisionFormat"
+          },
+          "comparable_baseline_monthly": {
+            "type": "string",
+            "title": "Comparable Baseline Monthly"
+          },
+          "comparable_baseline_unit_rate": {
+            "type": "string",
+            "title": "Comparable Baseline Unit Rate"
+          },
+          "baseline_is_confirmed_invoice": {
+            "type": "boolean",
+            "title": "Baseline Is Confirmed Invoice"
+          },
+          "evaluated_options": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOptionEvaluationL2"
+            },
+            "type": "array",
+            "title": "Evaluated Options"
+          },
+          "feasible_option_count": {
+            "type": "integer",
+            "title": "Feasible Option Count"
+          },
+          "recommended_option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Option Id"
+          },
+          "recommended_option_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Option Label"
+          },
+          "recommended_option_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditOptionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_rationale": {
+            "type": "string",
+            "title": "Recommendation Rationale"
+          },
+          "vendor_neutral_external_api_preferred": {
+            "type": "boolean",
+            "title": "Vendor Neutral External Api Preferred"
+          },
+          "markdown_brief_l2": {
+            "type": "string",
+            "title": "Markdown Brief L2"
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "audit_id",
+          "client_label",
+          "workload_domain",
+          "currency",
+          "billing_unit_label",
+          "monthly_billable_units",
+          "peak_concurrent_streams",
+          "required_precision",
+          "comparable_baseline_monthly",
+          "comparable_baseline_unit_rate",
+          "baseline_is_confirmed_invoice",
+          "evaluated_options",
+          "feasible_option_count",
+          "recommended_option_id",
+          "recommended_option_label",
+          "recommended_option_type",
+          "recommendation_rationale",
+          "vendor_neutral_external_api_preferred",
+          "markdown_brief_l2",
+          "governance",
+          "audit"
+        ],
+        "title": "ComputeEconomicsAuditClientReportL2",
+        "description": "Strictly sanitized L2 Client-Authorized Compute Economics Audit Report."
+      },
+      "ComputeEconomicsAuditInput": {
+        "properties": {
+          "audit_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Audit Id",
+            "description": "Unique audit engagement identifier."
+          },
+          "client_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Client Label",
+            "description": "Anonymized or named client engagement label."
+          },
+          "workload_domain": {
+            "$ref": "#/components/schemas/WorkloadDomain"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Billing Unit Label",
+            "description": "e.g. 'audio_minute', '1M_tokens', 'image_1k'."
+          },
+          "monthly_billable_units": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Billable Units",
+            "description": "Modelled monthly billable volume (>= 0)."
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Peak Concurrent Streams",
+            "description": "Peak simultaneous streams/requests (>= 0)."
+          },
+          "required_precision": {
+            "$ref": "#/components/schemas/PrecisionFormat"
+          },
+          "customer_baseline": {
+            "$ref": "#/components/schemas/CustomerBaseline"
+          },
+          "tscl_target_margin_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tscl Target Margin Fraction",
+            "description": "TSCL target gross margin fraction applied ONLY to managed dedicated infrastructure options."
+          },
+          "demand_evidence_grade": {
+            "$ref": "#/components/schemas/EvidenceGrade",
+            "default": "E0"
+          },
+          "candidate_options": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCandidateOption"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Candidate Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "audit_id",
+          "client_label",
+          "workload_domain",
+          "currency",
+          "billing_unit_label",
+          "monthly_billable_units",
+          "peak_concurrent_streams",
+          "required_precision",
+          "customer_baseline",
+          "tscl_target_margin_fraction",
+          "candidate_options"
+        ],
+        "title": "ComputeEconomicsAuditInput",
+        "description": "Variable-driven input for the vendor-neutral AI Compute Economics Audit."
+      },
+      "ComputeEconomicsAuditResultL4": {
+        "properties": {
+          "audit_id": {
+            "type": "string",
+            "title": "Audit Id"
+          },
+          "client_label": {
+            "type": "string",
+            "title": "Client Label"
+          },
+          "workload_domain": {
+            "$ref": "#/components/schemas/WorkloadDomain"
+          },
+          "disclosure_tier": {
+            "$ref": "#/components/schemas/DisclosureTier",
+            "default": "L4_CONFIDENTIAL_FOUNDER"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "billing_unit_label": {
+            "type": "string",
+            "title": "Billing Unit Label"
+          },
+          "monthly_billable_units": {
+            "type": "string",
+            "title": "Monthly Billable Units"
+          },
+          "peak_concurrent_streams": {
+            "type": "integer",
+            "title": "Peak Concurrent Streams"
+          },
+          "required_precision": {
+            "$ref": "#/components/schemas/PrecisionFormat"
+          },
+          "comparable_baseline_monthly": {
+            "type": "string",
+            "title": "Comparable Baseline Monthly"
+          },
+          "comparable_baseline_unit_rate": {
+            "type": "string",
+            "title": "Comparable Baseline Unit Rate"
+          },
+          "baseline_is_confirmed_invoice": {
+            "type": "boolean",
+            "title": "Baseline Is Confirmed Invoice"
+          },
+          "tscl_target_margin_fraction": {
+            "type": "string",
+            "title": "Tscl Target Margin Fraction"
+          },
+          "evaluated_options": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOptionEvaluationL4"
+            },
+            "type": "array",
+            "title": "Evaluated Options"
+          },
+          "feasible_option_count": {
+            "type": "integer",
+            "title": "Feasible Option Count"
+          },
+          "recommended_option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Option Id"
+          },
+          "recommended_option_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Option Label"
+          },
+          "recommended_option_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditOptionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_rationale": {
+            "type": "string",
+            "title": "Recommendation Rationale"
+          },
+          "vendor_neutral_external_api_preferred": {
+            "type": "boolean",
+            "title": "Vendor Neutral External Api Preferred"
+          },
+          "markdown_brief_l2": {
+            "type": "string",
+            "title": "Markdown Brief L2"
+          },
+          "production_commitment_authorized": {
+            "type": "boolean",
+            "title": "Production Commitment Authorized",
+            "default": false
+          },
+          "capex_commitment_authorized": {
+            "type": "boolean",
+            "title": "Capex Commitment Authorized",
+            "default": false
+          },
+          "governance": {
+            "$ref": "#/components/schemas/ValidationGateStatus"
+          },
+          "audit": {
+            "$ref": "#/components/schemas/AuditRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "audit_id",
+          "client_label",
+          "workload_domain",
+          "currency",
+          "billing_unit_label",
+          "monthly_billable_units",
+          "peak_concurrent_streams",
+          "required_precision",
+          "comparable_baseline_monthly",
+          "comparable_baseline_unit_rate",
+          "baseline_is_confirmed_invoice",
+          "tscl_target_margin_fraction",
+          "evaluated_options",
+          "feasible_option_count",
+          "recommended_option_id",
+          "recommended_option_label",
+          "recommended_option_type",
+          "recommendation_rationale",
+          "vendor_neutral_external_api_preferred",
+          "markdown_brief_l2",
+          "governance",
+          "audit"
+        ],
+        "title": "ComputeEconomicsAuditResultL4",
+        "description": "Full L4 Confidential Founder Compute Economics Audit Result."
       },
       "ComputeRankRequest": {
         "properties": {
@@ -3366,6 +4512,18 @@
         ],
         "title": "VoiceAIPilotResult",
         "description": "Full L4 Confidential Founder output for the Voice AI asset-light pilot."
+      },
+      "WorkloadDomain": {
+        "type": "string",
+        "enum": [
+          "VOICE_AI",
+          "ENTERPRISE_LLM",
+          "RAG_DOCUMENT_INTELLIGENCE",
+          "COMPUTER_VISION",
+          "CUSTOM"
+        ],
+        "title": "WorkloadDomain",
+        "description": "Supported enterprise AI workload categories for Compute Economics Audits."
       },
       "WorkloadRequirement": {
         "properties": {

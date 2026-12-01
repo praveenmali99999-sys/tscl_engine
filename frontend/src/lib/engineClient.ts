@@ -12,6 +12,8 @@
  */
 
 import {
+  ApiComputeAuditL2Response,
+  ApiComputeAuditL4Response,
   ApiHealthResponse,
   ApiPowerCalculationResult,
   ApiPricingInputPayload,
@@ -19,9 +21,11 @@ import {
   ApiSensitivityMatrixResult,
   ApiVoiceAIPilotL2Response,
   ApiVoiceAIPilotL4Response,
+  ComputeAuditForm,
   ComputedScenarioSummary,
   PowerScenarioForm,
   VoiceAIScenarioForm,
+  buildComputeAuditPayload,
   buildPowerCalculationPayload,
   buildSensitivityRequestPayload,
   buildVoiceAIPilotPayload,
@@ -319,6 +323,32 @@ export async function runSensitivityMatrix(
   return requestJson<ApiSensitivityMatrixResult>(
     "POST",
     "/api/v1/commercial/scenarios/sensitivity",
+    payload,
+    options
+  );
+}
+
+export async function runComputeEconomicsAuditL4(
+  form: ComputeAuditForm,
+  options: ApiClientOptions = {}
+): Promise<ApiComputeAuditL4Response> {
+  const payload = buildComputeAuditPayload(form);
+  return requestJson<ApiComputeAuditL4Response>(
+    "POST",
+    "/api/v1/workflows/compute-economics-audit",
+    payload,
+    options
+  );
+}
+
+export async function runComputeEconomicsAuditL2(
+  form: ComputeAuditForm,
+  options: ApiClientOptions = {}
+): Promise<ApiComputeAuditL2Response> {
+  const payload = buildComputeAuditPayload(form);
+  return requestJson<ApiComputeAuditL2Response>(
+    "POST",
+    "/api/v1/workflows/compute-economics-audit/client-report-l2",
     payload,
     options
   );

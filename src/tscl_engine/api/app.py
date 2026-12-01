@@ -66,8 +66,13 @@ from tscl_engine.core import (
 )
 from tscl_engine.power import calculate_power_and_electricity
 from tscl_engine.workflows import (
+    ComputeEconomicsAuditClientReportL2,
+    ComputeEconomicsAuditInput,
+    ComputeEconomicsAuditResultL4,
     VoiceAIPilotInput,
     VoiceAIPilotResult,
+    project_compute_audit_l2_report,
+    run_compute_economics_audit,
     run_voice_ai_pilot_workflow,
 )
 
@@ -82,6 +87,7 @@ L2_OFFER_ROUTES: frozenset[str] = frozenset(
     {
         "/api/v1/commercial/offer-l2",
         "/api/v1/workflows/voice-ai-pilot/offer-l2",
+        "/api/v1/workflows/compute-economics-audit/client-report-l2",
     }
 )
 
@@ -90,6 +96,7 @@ ROUTE_DISCLOSURE_TIERS: dict[str, DisclosureTier] = {
     "/api/v1/auth/session": DisclosureTier.L1_PUBLIC,
     "/api/v1/commercial/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
     "/api/v1/workflows/voice-ai-pilot/offer-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
+    "/api/v1/workflows/compute-economics-audit/client-report-l2": DisclosureTier.L2_CUSTOMER_AUTHORIZED,
     "/api/v1/compute/size": DisclosureTier.L3_INTERNAL_ENGINEERING,
     "/api/v1/compute/rank": DisclosureTier.L3_INTERNAL_ENGINEERING,
     "/api/v1/power/calculate": DisclosureTier.L3_INTERNAL_ENGINEERING,
@@ -99,6 +106,7 @@ ROUTE_DISCLOSURE_TIERS: dict[str, DisclosureTier] = {
     "/api/v1/commercial/scenarios/compare": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/commercial/scenarios/sensitivity": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
     "/api/v1/workflows/voice-ai-pilot": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
+    "/api/v1/workflows/compute-economics-audit": DisclosureTier.L4_CONFIDENTIAL_FOUNDER,
 }
 
 NO_STORE_ROUTES: frozenset[str] = frozenset(
@@ -110,6 +118,7 @@ NO_STORE_ROUTES: frozenset[str] = frozenset(
         "/api/v1/commercial/scenarios/compare",
         "/api/v1/commercial/scenarios/sensitivity",
         "/api/v1/workflows/voice-ai-pilot",
+        "/api/v1/workflows/compute-economics-audit",
     }
 )
 
@@ -664,6 +673,16 @@ def create_app(
             audit=l2_audit,
         )
 
+    @v1.post(
+        "/workflows/compute-economics-audit/client-report-l2",
+        response_model=ComputeEconomicsAuditClientReportL2,
+        tags=["Customer Offer (L2)"],
+    )
+    def api_compute_economics_audit_l2(
+        req: ComputeEconomicsAuditInput,
+    ) -> ComputeEconomicsAuditClientReportL2:
+        return project_compute_audit_l2_report(run_compute_economics_audit(req))
+
     # ------------------------------------------------------------------
     # L4 Confidential Founder routes (strictly protected by Founder RBAC)
     # ------------------------------------------------------------------
@@ -727,6 +746,17 @@ def create_app(
     )
     def api_voice_ai_pilot_l4(req: VoiceAIPilotInput) -> VoiceAIPilotResult:
         return run_voice_ai_pilot_workflow(req)
+
+    @v1.post(
+        "/workflows/compute-economics-audit",
+        response_model=ComputeEconomicsAuditResultL4,
+        tags=["Compute Economics Audit (L4)"],
+        dependencies=l4_deps,
+    )
+    def api_compute_economics_audit_l4(
+        req: ComputeEconomicsAuditInput,
+    ) -> ComputeEconomicsAuditResultL4:
+        return run_compute_economics_audit(req)
 
     app.include_router(v1)
     return app
