@@ -280,7 +280,7 @@ export default function ScenariosPage() {
       {/* SAVED SCENARIOS LIST */}
       <div className="card">
         <div className="card-header">
-          <h2>Browser-Saved Scenarios ({savedScenarios.length})</h2>
+          <h2>Session Scenarios (not saved after refresh) ({savedScenarios.length})</h2>
           {savedScenarios.length > 0 && (
             <button type="button" className="sm danger-outline" onClick={clearSavedScenarios}>
               Clear Local Storage
