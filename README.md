@@ -1,4 +1,4 @@
-# `tscl_engine` — TharScale Core Calculation Engine
+# `tscl_engine` — TharScale Core Calculation Engin
 
 **Organization:** Thar Sovereign Compute Labs Pvt. Ltd. (TSCL)  
 **Platform:** TharScale  
