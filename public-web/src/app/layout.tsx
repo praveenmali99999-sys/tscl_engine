@@ -3,14 +3,15 @@ import React from "react";
 import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { COMPANY_CONFIG } from "@/lib/companyConfig";
 
 export const metadata: Metadata = {
   title: {
-    default: "TharScale | Sovereign AI Infrastructure Engineering — TSCL",
-    template: "%s | TharScale — TSCL",
+    default: `${COMPANY_CONFIG.brandName} | ${COMPANY_CONFIG.brandTagline}`,
+    template: `%s | ${COMPANY_CONFIG.brandName} — ${COMPANY_CONFIG.shortEntity}`,
   },
   description:
-    "TharScale by Thar Sovereign Compute Labs Pvt. Ltd. (TSCL): Variable-driven GPU feasibility screening, thermal-aware AI infrastructure sizing, and sovereign compute intelligence for India.",
+    "TharScale by Thar Sovereign Compute Labs (Proposed): Vendor-neutral AI compute economics, deterministic workload sizing, and thermal-aware infrastructure engineering for India.",
 };
 
 export default function RootLayout({

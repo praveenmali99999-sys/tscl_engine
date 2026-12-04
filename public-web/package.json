@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cf": "npm run typecheck && npm run test:models && npm run test:audit && npm run build && npm run verify",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:models": "node scripts/test-public-models.mjs",

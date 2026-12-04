@@ -1,34 +1,60 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PUBLIC_NAV_ITEMS } from "@/lib/navigation";
+import { COMPANY_CONFIG } from "@/lib/companyConfig";
+import { HEADER_PRIMARY_CTA, PRIMARY_NAV_GROUPS } from "@/lib/navigation";
 
 function normalizePath(path: string): string {
   if (!path || path === "/") return "/";
-  return path.endsWith("/") ? path : `${path}/`;
+  const base = path.split("#")[0].split("?")[0];
+  return base.endsWith("/") ? base : `${base}/`;
 }
 
 export function SiteHeader() {
   const pathname = usePathname() || "/";
   const normalized = normalizePath(pathname);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpandedId, setMobileExpandedId] = useState<string | null>("solutions");
+  const headerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    setMenuOpen(false);
+    setOpenMenuId(null);
+    setMobileOpen(false);
   }, [normalized]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        setOpenMenuId(null);
+        setMobileOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
   }, []);
 
+  const isGroupActive = (groupId: string): boolean => {
+    const group = PRIMARY_NAV_GROUPS.find((g) => g.id === groupId);
+    if (!group) return false;
+    return group.items.some((item) => normalizePath(item.href) === normalized);
+  };
+
+  const auditActive = normalized.startsWith("/audit/");
+
   return (
-    <header className="site-header">
+    <header className="site-header" ref={headerRef}>
       <div className="header-inner">
         <Link href="/" className="brand-link" aria-label="TharScale Home">
           <svg
@@ -61,65 +87,149 @@ export function SiteHeader() {
             <span className="brand-name">
               THAR<span>SCALE</span>
             </span>
-            <span className="brand-sub">TSCL Sovereign Compute</span>
+            <span className="brand-sub">AI Compute • Economics • Infra</span>
           </span>
         </Link>
 
         <nav className="nav-desktop" aria-label="Primary navigation">
-          {PUBLIC_NAV_ITEMS.map((item) => {
-            const active = normalized === item.href;
+          {PRIMARY_NAV_GROUPS.map((group) => {
+            const isOpen = openMenuId === group.id;
+            const active = isGroupActive(group.id);
+            const panelId = `nav-panel-${group.id}`;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link${active ? " active" : ""}`}
-                aria-current={active ? "page" : undefined}
+              <div
+                key={group.id}
+                className={`nav-dropdown${isOpen ? " open" : ""}`}
+                onMouseLeave={() => setOpenMenuId((cur) => (cur === group.id ? null : cur))}
               >
-                {item.shortLabel}
-              </Link>
+                <button
+                  type="button"
+                  className={`nav-trigger${active ? " active" : ""}`}
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  onClick={() => setOpenMenuId((cur) => (cur === group.id ? null : group.id))}
+                  onMouseEnter={() => setOpenMenuId(group.id)}
+                >
+                  <span>{group.label}</span>
+                  <svg
+                    className="nav-chevron"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M3 4.5L6 7.5L9 4.5"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+
+                <div id={panelId} className="nav-dropdown-panel" role="region" aria-label={`${group.label} links`}>
+                  {group.items.map((item) => {
+                    const itemActive = normalizePath(item.href) === normalized && !item.href.includes("#");
+                    return (
+                      <Link
+                        key={`${group.id}-${item.href}-${item.label}`}
+                        href={item.href}
+                        className={`nav-dropdown-item${itemActive ? " active" : ""}`}
+                        aria-current={itemActive ? "page" : undefined}
+                        onClick={() => setOpenMenuId(null)}
+                      >
+                        <div className="nav-dropdown-item-head">
+                          <span className="nav-dropdown-title">{item.label}</span>
+                          {item.badge ? (
+                            <span className="nav-item-badge">{item.badge}</span>
+                          ) : null}
+                        </div>
+                        <span className="nav-dropdown-desc">{item.description}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
 
         <div className="header-right">
-          <span
-            className="public-tier-chip"
-            title="Public L1 surface only. Private commercial/founder modules are excluded."
+          <Link
+            href={HEADER_PRIMARY_CTA.href}
+            className={`btn btn-gold btn-header-cta${auditActive ? " cta-active" : ""}`}
+            aria-current={auditActive ? "page" : undefined}
+            data-testid="header-cta-audit"
           >
-            L1 PUBLIC · V0.9.2
-          </span>
+            {HEADER_PRIMARY_CTA.label}
+          </Link>
           <button
             type="button"
             className="mobile-menu-btn"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={menuOpen}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
             aria-controls="mobile-nav-drawer"
-            onClick={() => setMenuOpen((prev) => !prev)}
+            onClick={() => setMobileOpen((prev) => !prev)}
           >
-            {menuOpen ? "✕" : "☰"}
+            {mobileOpen ? "✕" : "☰"}
           </button>
         </div>
       </div>
 
       <nav
         id="mobile-nav-drawer"
-        className={`nav-mobile-drawer${menuOpen ? " open" : ""}`}
+        className={`nav-mobile-drawer${mobileOpen ? " open" : ""}`}
         aria-label="Mobile navigation"
       >
-        {PUBLIC_NAV_ITEMS.map((item) => {
-          const active = normalized === item.href;
-          return (
+        <div className="mobile-drawer-inner">
+          <div className="mobile-cta-wrap">
             <Link
-              key={item.href}
-              href={item.href}
-              className={`nav-link${active ? " active" : ""}`}
-              aria-current={active ? "page" : undefined}
-              onClick={() => setMenuOpen(false)}
+              href={HEADER_PRIMARY_CTA.href}
+              className="btn btn-gold"
+              style={{ width: "100%" }}
+              onClick={() => setMobileOpen(false)}
             >
-              {item.label}
+              Explore Compute Audit →
             </Link>
-          );
-        })}
+            <div className="mobile-tier-note">
+              {COMPANY_CONFIG.publicSurfaceVersion} · {COMPANY_CONFIG.disclosureTier}
+            </div>
+          </div>
+
+          {PRIMARY_NAV_GROUPS.map((group) => {
+            const expanded = mobileExpandedId === group.id;
+            return (
+              <div key={group.id} className="mobile-group">
+                <button
+                  type="button"
+                  className="mobile-group-trigger"
+                  aria-expanded={expanded}
+                  onClick={() => setMobileExpandedId((cur) => (cur === group.id ? null : group.id))}
+                >
+                  <span>{group.label}</span>
+                  <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+                </button>
+                {expanded ? (
+                  <div className="mobile-group-links">
+                    {group.items.map((item) => (
+                      <Link
+                        key={`mob-${group.id}-${item.href}-${item.label}`}
+                        href={item.href}
+                        className="mobile-sublink"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span>{item.label}</span>
+                        {item.badge ? <span className="nav-item-badge">{item.badge}</span> : null}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
       </nav>
     </header>
   );
